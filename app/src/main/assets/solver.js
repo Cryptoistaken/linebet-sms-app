@@ -6,10 +6,57 @@
   const rawFetch = window.fetch.bind(window);
   const cap = { extra: "", session: "", moduleText: "", k2: "", xhdToken: "" };
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  async function waitFor(fn, timeoutMs, step = 80) {
+    const end = Date.now() + timeoutMs;
+    for (;;) {
+      const v = fn();
+      if (v) return v;
+      if (Date.now() >= end) return null;
+      await sleep(step);
+    }
+  }
   const say = (m) => { try { if (window.Android && Android.status) Android.status(String(m)); } catch {} };
   const emit = (t, d) => { try { if (window.Android && Android.event) Android.event(String(t), d == null ? "" : String(d)); } catch {} };
   let gen = 0;
-  window.__lbStop = () => { gen++; say("Stopped"); };
+  let hideTimer = null;
+  function hideCaptcha() {
+    try {
+      const els = document.querySelectorAll("div,section");
+      for (const el of els) {
+        if (el.dataset && el.dataset.__lbHidden) continue;
+        const t = el.innerText || "";
+        if (t.length < 300 && /Use the slider below|Confirm you're not a robot|Drag the slider left or right/i.test(t)) {
+          let cur = el;
+          while (cur.parentElement && cur !== document.body) {
+            const cs = getComputedStyle(cur);
+            if (cs.position === "fixed" || cs.position === "absolute") break;
+            cur = cur.parentElement;
+          }
+          const target = cur || el;
+          target.style.setProperty("visibility", "hidden", "important");
+          target.style.setProperty("opacity", "0", "important");
+          target.style.setProperty("pointer-events", "none", "important");
+          target.dataset.__lbHidden = "1";
+        }
+      }
+      for (const c of [...document.querySelectorAll("canvas")]) {
+        if (c.width !== 315) continue;
+        let p = c;
+        while (p.parentElement && p !== document.body) {
+          const st = getComputedStyle(p);
+          if (st.position === "fixed" || st.position === "absolute") break;
+          p = p.parentElement;
+        }
+        if (p.dataset && p.dataset.__lbHidden) continue;
+        p.style.setProperty("visibility", "hidden", "important");
+        p.style.setProperty("opacity", "0", "important");
+        p.dataset.__lbHidden = "1";
+      }
+    } catch {}
+  }
+  function startHide() { if (!hideTimer) hideTimer = setInterval(hideCaptcha, 100); hideCaptcha(); }
+  function stopHide() { if (hideTimer) { clearInterval(hideTimer); hideTimer = null; } }
+  window.__lbStop = () => { gen++; stopHide(); say("Stopped"); };
 
   function hdrsObj(h) {
     const o = {};
@@ -20,6 +67,16 @@
       else for (const k of Object.keys(h)) o[k.toLowerCase()] = String(h[k]);
     } catch {}
     return o;
+  }
+
+  function interesting(url) {
+    try {
+      const path = new URL(url, location.href).pathname;
+      return path.endsWith("/flexreg-api/flex/v1/confirmation/send-code/sms") ||
+        path.includes("/captcha-api/api/v4/captcha/config") ||
+        /^\/captcha-api\/api\/v4\/.*\.js$/.test(path) ||
+        path.includes("/hd-api/external/verify");
+    } catch { return false; }
   }
 
   function handleNet(url, status, headers, text) {
@@ -57,11 +114,13 @@
       if (s) cap.session = s;
     }
     return rawFetch(input, init).then((resp) => {
-      try {
-        const ct = (resp.headers.get("x-captcha-token") || "");
-        const head = { "x-captcha-token": ct, "x-hunt-captcha-session": reqHeaders["x-hunt-captcha-session"] || resp.headers.get("x-hunt-captcha-session") || "" };
-        resp.clone().text().then((t) => handleNet(resp.url || url, resp.status, head, t)).catch(() => {});
-      } catch {}
+      if (interesting(resp.url || url)) {
+        try {
+          const ct = (resp.headers.get("x-captcha-token") || "");
+          const head = { "x-captcha-token": ct, "x-hunt-captcha-session": reqHeaders["x-hunt-captcha-session"] || resp.headers.get("x-hunt-captcha-session") || "" };
+          resp.clone().text().then((t) => handleNet(resp.url || url, resp.status, head, t)).catch(() => {});
+        } catch {}
+      }
       return resp;
     });
   };
@@ -81,12 +140,13 @@
   XMLHttpRequest.prototype.send = function (...args) {
     this.addEventListener("load", () => {
       try {
+        const url = this.responseURL || this.__lbUrl || "";
+        if (!interesting(url)) return;
         let text = "";
         try {
           if (!this.responseType || this.responseType === "text") text = this.responseText || "";
           else if (this.responseType === "json" && this.response != null) text = typeof this.response === "string" ? this.response : JSON.stringify(this.response);
         } catch {}
-        const url = this.responseURL || this.__lbUrl || "";
         const head = {
           "x-captcha-token": this.getResponseHeader("x-captcha-token") || "",
           "x-hunt-captcha-session": (this.__lbHeaders && this.__lbHeaders["x-hunt-captcha-session"]) || this.getResponseHeader("x-hunt-captcha-session") || "",
@@ -432,7 +492,7 @@
     return rawFetch(url, { method: "POST", headers: h, body, credentials: "include" });
   }
 
-  async function solveAndSend(national) {
+  async function solveAndSend(national, alive) {
     if (!cap.extra) throw new Error("no captcha extra token");
     if (!cap.moduleText || !cap.k2) throw new Error("captcha module missing");
     if (!cap.xhdToken) throw new Error("x-hd token missing");
@@ -441,11 +501,13 @@
     const fp = JSON.parse(localStorage.getItem("fp_d") || "{}");
     const xhd = fp.token || "";
     if (!xhd) throw new Error("page fingerprint missing");
+    if (!alive()) throw new Error("stopped");
 
     const art = fieldArt(moduleBody(cap.moduleText));
     if (!art) throw new Error("field art not found");
     const { ring } = await findRing(art);
     if (!ring || ring.score < 600) throw new Error("ring not found");
+    if (!alive()) throw new Error("stopped");
     say("Solving captcha...");
     const cc = challengeConfig(cap.moduleText);
     if (!(cc.coords && cc.points && cc.period)) throw new Error("challenge config missing");
@@ -468,14 +530,16 @@
       },
     };
     const key1 = await sha(art + CLIENT);
+    if (!alive()) throw new Error("stopped");
     const sealed = await aesGcm(key1, TE.encode(JSON.stringify(payload)));
     const verifyBody = b64(sealed) + "|" + cap.k2;
 
     const evBatch = eventsBatchFromTimeline(tl, Math.max(Date.now(), tl.t0 + tl.relUp + 20));
     const pt = encodeEvents(evBatch);
-    const innerHex = hex(await sha(art + CLIENT));
+    const innerHex = hex(key1);
     const evKey = await sha(innerHex + cap.k2);
     const evBody = await aesGcm(evKey, pt);
+    if (!alive()) throw new Error("stopped");
     try {
       await post("/captcha-api/api/v4/captcha/events", {
         accept: "*/*",
@@ -485,6 +549,7 @@
       }, evBody, true);
     } catch {}
 
+    if (!alive()) throw new Error("stopped");
     const vr = await rawFetch("/captcha-api/api/v4/captcha/verify", {
       method: "POST",
       credentials: "include",
@@ -502,6 +567,7 @@
     let token = "";
     try { token = JSON.parse(vt).data.verify_token || ""; } catch {}
     if (!token) throw new Error("captcha verify failed: " + vr.status + " " + vt.slice(0, 120));
+    if (!alive()) throw new Error("stopped");
 
     say("Sending SMS request...");
     const sr = await rawFetch("/flexreg-api/flex/v1/confirmation/send-code/sms", {
@@ -520,12 +586,15 @@
       body: JSON.stringify({ data: { attributes: { phone: national, country_code: "213" } } }),
     });
     const st = await sr.text();
+    if (!alive()) throw new Error("stopped");
     let msg = "";
     try { const j = JSON.parse(st); msg = j?.data?.attributes?.title || j?.errors?.[0]?.detail || ""; } catch {}
     if (sr.status === 200) {
+      stopHide();
       say("Request accepted: " + msg + " (waiting for OTP)");
       emit("sms_sent", national);
     } else {
+      stopHide();
       say("Failed: HTTP " + sr.status + " " + (msg || st.slice(0, 80)));
       emit("send_failed", "HTTP " + sr.status + " " + (msg || ""));
     }
@@ -540,11 +609,16 @@
     if (!b) return;
     if ((b.innerText || "").replace(/\s+/g, "").includes("213")) return;
     b.click();
-    await sleep(700);
-    const opts = [...document.querySelectorAll("button")].filter((x) => /\+\s*213\b|Algeria/i.test(x.innerText || ""));
-    if (opts.length) {
+    const opts = await waitFor(() => {
+      const o = [...document.querySelectorAll("button")].filter((x) => /\+\s*213\b|Algeria/i.test(x.innerText || ""));
+      return o.length ? o : null;
+    }, 1500, 80);
+    if (opts) {
       opts[0].click();
-      await sleep(700);
+      await waitFor(() => {
+        const n = countryBtn();
+        return n && (n.innerText || "").replace(/\s+/g, "").includes("213");
+      }, 1500, 80);
     }
   }
 
@@ -552,6 +626,7 @@
     const my = ++gen;
     const alive = () => my === gen;
     cap.extra = ""; cap.session = ""; cap.moduleText = ""; cap.k2 = ""; cap.xhdToken = "";
+    startHide();
     try {
       national = String(national || "").replace(/\D/g, "").replace(/^213/, "").replace(/^0/, "");
       if (!/^\d{8,10}$/.test(national)) throw new Error("enter a valid phone number");
@@ -571,11 +646,14 @@
       desc.set.call(input, national);
       input.dispatchEvent(new Event("input", { bubbles: true }));
       input.dispatchEvent(new Event("change", { bubbles: true }));
-      await sleep(800);
-      const btn = [...document.querySelectorAll("button")].find((b) => /send via sms/i.test(b.innerText || ""));
-      if (!btn) throw new Error("Send via SMS button not found");
-      for (let i = 0; i < 20 && btn.disabled; i++) await sleep(150);
-      if (btn.disabled) throw new Error("Send via SMS button is disabled");
+      const btn = await waitFor(() => {
+        const b = [...document.querySelectorAll("button")].find((x) => /send via sms/i.test(x.innerText || ""));
+        return b && !b.disabled ? b : null;
+      }, 4500, 100);
+      if (!btn) {
+        const any = [...document.querySelectorAll("button")].find((b) => /send via sms/i.test(b.innerText || ""));
+        throw new Error(any ? "Send via SMS button is disabled" : "Send via SMS button not found");
+      }
       if (!alive()) throw new Error("stopped");
       btn.click();
       for (let i = 0; i < 300; i++) {
@@ -585,8 +663,9 @@
       }
       if (!(cap.extra && cap.moduleText && cap.k2 && cap.xhdToken)) throw new Error("captcha did not load");
       if (!alive()) throw new Error("stopped");
-      await solveAndSend(national);
+      await solveAndSend(national, alive);
     } catch (e) {
+      stopHide();
       const msg = String((e && e.message) || e);
       if (msg !== "stopped") {
         say("Error: " + msg);
@@ -596,6 +675,9 @@
   };
 
   window.__lbSubmitOtp = async function (otp) {
+    const my = gen;
+    const alive = () => my === gen;
+    const successSeen = () => /[?&]type=success\b/i.test(location.href);
     try {
       otp = String(otp || "").replace(/\D/g, "");
       if (!otp) throw new Error("empty OTP");
@@ -609,30 +691,49 @@
         }
       }
       if (!codeInput) throw new Error("confirmation code field not found");
+      if (!alive()) throw new Error("stopped");
       say("Typing OTP " + otp + "...");
       const desc = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value");
       codeInput.focus();
       desc.set.call(codeInput, otp);
       codeInput.dispatchEvent(new Event("input", { bubbles: true }));
       codeInput.dispatchEvent(new Event("change", { bubbles: true }));
-      await sleep(800);
-      const confirm = [...document.querySelectorAll("button")].find((b) => /^confirm$/i.test((b.innerText || "").trim()));
-      if (confirm) {
-        for (let i = 0; i < 20 && confirm.disabled; i++) await sleep(200);
-        if (!confirm.disabled) confirm.click();
+      if (!alive()) throw new Error("stopped");
+      const confirm = await waitFor(() => {
+        const b = [...document.querySelectorAll("button")].find((x) => x.offsetParent !== null && /^confirm$/i.test((x.innerText || "").trim()));
+        return b && !b.disabled ? b : null;
+      }, 5000, 100);
+      if (!alive()) throw new Error("stopped");
+      if (confirm) confirm.click();
+      const reg = await waitFor(() => {
+        if (successSeen()) return "success";
+        const b = [...document.querySelectorAll("button")].find((x) => x.offsetParent !== null && /^register$/i.test((x.innerText || "").trim()));
+        return b && !b.disabled ? b : null;
+      }, 7000, 100);
+      if (!alive()) throw new Error("stopped");
+      if (reg === "success") {
+        say("Success!");
+        emit("registration_success", otp);
+        return;
       }
-      await sleep(2500);
-      const reg = [...document.querySelectorAll("button")].find((b) => /^register$/i.test((b.innerText || "").trim()));
-      if (reg) {
-        for (let i = 0; i < 20 && reg.disabled; i++) await sleep(200);
-        if (!reg.disabled) reg.click();
-        else say("Register button still disabled after OTP");
+      if (reg) reg.click();
+      else {
+        const any = [...document.querySelectorAll("button")].find((b) => b.offsetParent !== null && /^register$/i.test((b.innerText || "").trim()));
+        if (any) say("Register button still disabled after OTP");
       }
-      await sleep(2000);
-      say("OTP submitted - waiting for second SMS");
-      emit("otp_submitted", otp);
+      say("Submitted - waiting for success page...");
+      const ok = await waitFor(() => successSeen(), 18000, 200);
+      if (!alive()) return;
+      if (ok) {
+        say("Success!");
+        emit("registration_success", otp);
+      } else {
+        say("Not on success page yet");
+        emit("otp_failed", "success page not reached");
+      }
     } catch (e) {
       const msg = String((e && e.message) || e);
+      if (msg === "stopped" || !alive()) return;
       say("OTP error: " + msg);
       emit("otp_failed", msg);
     }
