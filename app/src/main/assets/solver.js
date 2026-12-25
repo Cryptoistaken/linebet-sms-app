@@ -76,6 +76,77 @@
   function stopHide() { if (hideTimer) { clearInterval(hideTimer); hideTimer = null; } }
   window.__lbStop = () => { gen++; stopHide(); say("Stopped"); };
 
+  function isVisible(el) {
+    try {
+      const cs = getComputedStyle(el);
+      const r = el.getBoundingClientRect();
+      return cs.display !== "none" && cs.visibility !== "hidden" && Number(cs.opacity) > 0 && r.width > 0 && r.height > 0;
+    } catch { return false; }
+  }
+  function dismissPopups() {
+    try {
+      for (const c of document.querySelectorAll(".swal2-container")) {
+        if (c.classList.contains("s-swal2--captcha") || c.querySelector(".s-swal2-captcha-popup")) continue;
+        if (!isVisible(c)) continue;
+        const txt = c.innerText || "";
+        const ok = [...c.querySelectorAll("button")].find((b) => /^(ok|got it)$/i.test((b.innerText || "").trim()) && isVisible(b));
+        const x = c.querySelector(".swal2-close");
+        const info = /code sent|message can be resent|error/i.test(txt);
+        const target = info ? (ok || (x && isVisible(x) ? x : null)) : ((x && isVisible(x) ? x : null) || ok);
+        if (target) { try { target.click(); } catch {} }
+      }
+    } catch {}
+  }
+  function findCodeInput() {
+    const inputs = [...document.querySelectorAll("input")].filter((i) => i.offsetParent !== null);
+    let codeInput = inputs.find((i) => /confirm|code|otp/i.test(((i.placeholder || "") + " " + (i.name || "") + " " + (i.id || "") + " " + (i.getAttribute("aria-label") || ""))));
+    if (!codeInput) {
+      const label = [...document.querySelectorAll("label,span,div,p")].find((el) => /confirmation code/i.test((el.innerText || "").trim()) && (el.innerText || "").length < 80);
+      if (label) {
+        const box = label.closest("div,label");
+        if (box) codeInput = box.querySelector("input");
+      }
+    }
+    return codeInput || null;
+  }
+  function ensurePasteButton() {
+    if (!cap.sms200) return false;
+    if (document.getElementById("lbPasteBtn")) return true;
+    const codeInput = findCodeInput();
+    if (!codeInput) return false;
+    const anchor = codeInput.closest(".field-base") || codeInput.closest(".registration-field-phone-confirmation") || codeInput.parentElement;
+    if (!anchor || !anchor.parentElement) return false;
+    const btn = document.createElement("button");
+    btn.id = "lbPasteBtn";
+    btn.type = "button";
+    btn.textContent = "Paste";
+    btn.style.cssText = "display:block;width:100%;height:40px;margin-top:8px;border:0;border-radius:8px;background:#42ad55;color:#fff;font-size:14px;font-weight:600;letter-spacing:.3px;text-transform:uppercase;cursor:pointer;box-shadow:none;";
+    btn.addEventListener("click", async () => {
+      if (btn.dataset.busy === "1") return;
+      let raw = "";
+      try { raw = window.Android && Android.clipboard ? String(Android.clipboard() || "") : ""; } catch {}
+      const m = raw.match(/(?:^|\D)(\d{5})(?!\d)/);
+      const otp = m ? m[1] : "";
+      if (!otp) {
+        btn.textContent = "No OTP in clipboard";
+        setTimeout(() => { if (btn.dataset.busy !== "1") btn.textContent = "Paste"; }, 1600);
+        say("Clipboard has no 5-digit OTP");
+        return;
+      }
+      btn.dataset.busy = "1";
+      btn.textContent = "Submitting...";
+      await window.__lbSubmitOtp(otp);
+    });
+    anchor.insertAdjacentElement("afterend", btn);
+    return true;
+  }
+  let pasteTimer = null;
+  function startPasteWatch() {
+    ensurePasteButton();
+    if (!pasteTimer) pasteTimer = setInterval(() => { dismissPopups(); ensurePasteButton(); }, 300);
+  }
+  startPasteWatch();
+
   function hdrsObj(h) {
     const o = {};
     try {
@@ -675,6 +746,7 @@
     const alive = () => my === gen;
     cap.extra = ""; cap.session = ""; cap.moduleText = ""; cap.k2 = ""; cap.xhdToken = "";
     cap.captchaSuccess = null; cap.sms200 = false; cap.smsStatus = 0; cap.smsText = "";
+    try { const oldPb = document.getElementById("lbPasteBtn"); if (oldPb) oldPb.remove(); } catch {}
     startHide();
     try {
       national = String(national || "").replace(/\D/g, "").replace(/^213/, "").replace(/^0/, "");
@@ -732,18 +804,12 @@
     const my = gen;
     const alive = () => my === gen;
     const successSeen = () => /[?&]type=success\b/i.test(location.href);
+    const pb = document.getElementById("lbPasteBtn");
+    const resetPb = () => { if (pb) { pb.dataset.busy = "0"; pb.disabled = false; pb.textContent = "Paste"; } };
     try {
       otp = String(otp || "").replace(/\D/g, "");
-      if (!otp) throw new Error("empty OTP");
-      const inputs = [...document.querySelectorAll("input")].filter((i) => i.offsetParent !== null);
-      let codeInput = inputs.find((i) => /confirm|code|otp/i.test(((i.placeholder || "") + " " + (i.name || "") + " " + (i.id || "") + " " + (i.getAttribute("aria-label") || ""))));
-      if (!codeInput) {
-        const label = [...document.querySelectorAll("label,span,div,p")].find((el) => /confirmation code/i.test((el.innerText || "").trim()) && (el.innerText || "").length < 80);
-        if (label) {
-          const box = label.closest("div,label");
-          if (box) codeInput = box.querySelector("input");
-        }
-      }
+      if (otp.length !== 5) throw new Error("OTP must be 5 digits");
+      const codeInput = findCodeInput();
       if (!codeInput) throw new Error("confirmation code field not found");
       if (!alive()) throw new Error("stopped");
       say("Typing OTP " + otp + "...");
@@ -759,36 +825,38 @@
       }, 5000, 100);
       if (!alive()) throw new Error("stopped");
       if (confirm) confirm.click();
+      say("Confirming OTP...");
       const reg = await waitFor(() => {
         if (successSeen()) return "success";
         const b = [...document.querySelectorAll("button")].find((x) => x.offsetParent !== null && /^register$/i.test((x.innerText || "").trim()));
         return b && !b.disabled ? b : null;
-      }, 7000, 100);
+      }, 10000, 100);
       if (!alive()) throw new Error("stopped");
       if (reg === "success") {
         say("Success!");
+        if (pb) { pb.dataset.busy = "1"; pb.disabled = true; pb.textContent = "Done"; }
         emit("registration_success", otp);
         return;
       }
-      if (reg) reg.click();
-      else {
-        const any = [...document.querySelectorAll("button")].find((b) => b.offsetParent !== null && /^register$/i.test((b.innerText || "").trim()));
-        if (any) say("Register button still disabled after OTP");
-      }
+      if (!reg) throw new Error("Register button did not become clickable");
+      reg.click();
       say("Submitted - waiting for success page...");
       const ok = await waitFor(() => successSeen(), 18000, 200);
       if (!alive()) return;
       if (ok) {
         say("Success!");
+        if (pb) { pb.dataset.busy = "1"; pb.disabled = true; pb.textContent = "Done"; }
         emit("registration_success", otp);
       } else {
         say("Not on success page yet");
+        resetPb();
         emit("otp_failed", "success page not reached");
       }
     } catch (e) {
       const msg = String((e && e.message) || e);
       if (msg === "stopped" || !alive()) return;
       say("OTP error: " + msg);
+      resetPb();
       emit("otp_failed", msg);
     }
   };

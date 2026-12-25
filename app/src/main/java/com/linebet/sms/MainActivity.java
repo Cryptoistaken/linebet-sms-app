@@ -2,7 +2,6 @@ package com.linebet.sms;
 
 import android.annotation.SuppressLint;
 import android.app.Activity;
-import android.app.AlertDialog;
 import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Context;
@@ -11,10 +10,6 @@ import android.graphics.Bitmap;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
-import android.text.Editable;
-import android.text.TextWatcher;
-import android.view.LayoutInflater;
-import android.view.View;
 import android.webkit.CookieManager;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebSettings;
@@ -66,12 +61,6 @@ public class MainActivity extends Activity {
     private boolean processing = false;
     private String currentNumber = "";
 
-    private AlertDialog otpDialog;
-    private TextView otpMessage;
-    private EditText otpInput;
-    private TextView otpError;
-    private boolean otpSubmitting = false;
-
     private final Handler main = new Handler(Looper.getMainLooper());
 
     class Bridge {
@@ -85,6 +74,12 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public void event(String type, String data) {
             runOnUiThread(() -> onSolverEvent(type == null ? "" : type, data == null ? "" : data));
+        }
+
+        @JavascriptInterface
+        public String clipboard() {
+            String t = clipboardText();
+            return t == null ? "" : t;
         }
 
         @JavascriptInterface
@@ -160,7 +155,7 @@ public class MainActivity extends Activity {
         clear.setOnClickListener(v -> onClearPressed());
 
         web.loadUrl("about:blank");
-        status.setText("Ready. Enter number(s) and press Register.");
+        status.setText("Ready. Enter numbers and press Register.");
     }
 
     private String readAsset(String name) {
@@ -332,7 +327,6 @@ public class MainActivity extends Activity {
     }
 
     private void advanceAfterNumber() {
-        dismissOtpDialog();
         qIndex++;
         tryCount = 1;
         if (qIndex < queue.size()) {
@@ -355,103 +349,14 @@ public class MainActivity extends Activity {
     private void onSolverEvent(String type, String data) {
         if (!processing) return;
         if ("sms_sent".equals(type)) {
-            status.setText("SMS sent to " + currentNumber + " — enter OTP");
-            showOtpDialog(null);
+            status.setText("SMS sent to " + currentNumber + " — tap Paste on the page");
         } else if ("send_failed".equals(type)) {
             retryCurrentNumber(data);
         } else if ("otp_failed".equals(type)) {
-            otpSubmitting = false;
-            status.setText("OTP not accepted — try again");
-            showOtpDialog(data.isEmpty() ? "OTP not accepted" : data);
+            status.setText("OTP not accepted — copy new code and tap Paste again");
         } else if ("registration_success".equals(type)) {
-            otpSubmitting = false;
-            dismissOtpDialog();
             status.setText("Done ✅ " + currentNumber);
             advanceAfterNumber();
-        }
-    }
-
-    private void ensureOtpDialog() {
-        if (otpDialog != null) return;
-        View view = LayoutInflater.from(this).inflate(R.layout.dialog_otp, null);
-        otpMessage = view.findViewById(R.id.otpMessage);
-        otpInput = view.findViewById(R.id.otpInput);
-        otpError = view.findViewById(R.id.otpError);
-        Button paste = view.findViewById(R.id.otpPaste);
-        Button cancel = view.findViewById(R.id.otpCancel);
-
-        otpInput.addTextChangedListener(new TextWatcher() {
-            @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
-            @Override public void onTextChanged(CharSequence s, int start, int before, int count) {}
-            @Override public void afterTextChanged(Editable s) {
-                String v = s == null ? "" : s.toString();
-                if (v.length() == 5 && !otpSubmitting) submitOtpFromDialog();
-            }
-        });
-
-        paste.setOnClickListener(v -> {
-            try {
-                String raw = clipboardText();
-                String digits = "";
-                Matcher m = Pattern.compile("(\\d{5})").matcher(raw == null ? "" : raw);
-                if (m.find()) digits = m.group(1);
-                else {
-                    digits = (raw == null ? "" : raw).replaceAll("\\D", "");
-                    if (digits.length() > 5) digits = digits.substring(0, 5);
-                }
-                otpInput.setText(digits);
-                otpInput.setSelection(otpInput.getText().length());
-            } catch (Exception ignored) {
-            }
-        });
-        cancel.setOnClickListener(v -> {
-            dismissOtpDialog();
-            processing = false;
-            pendingNumber = null;
-            web.evaluateJavascript("window.__lbStop && window.__lbStop()", null);
-            status.setText("Cancelled");
-        });
-
-        otpDialog = new AlertDialog.Builder(this).setView(view).setCancelable(false).create();
-    }
-
-    private void showOtpDialog(String error) {
-        if (!processing) return;
-        ensureOtpDialog();
-        boolean hasError = error != null && !error.isEmpty();
-        if (otpDialog.isShowing() && !hasError) return;
-        otpMessage.setText("5-digit code sent to " + currentNumber);
-        if (hasError) {
-            otpError.setText(error);
-            otpError.setVisibility(View.VISIBLE);
-        } else {
-            otpError.setText("");
-            otpError.setVisibility(View.GONE);
-        }
-        otpInput.setText("");
-        if (!otpDialog.isShowing()) otpDialog.show();
-        otpInput.requestFocus();
-    }
-
-    private void submitOtpFromDialog() {
-        if (otpSubmitting || !processing || otpInput == null) return;
-        String otp = otpInput.getText() == null ? "" : otpInput.getText().toString().replaceAll("\\D", "");
-        if (otp.length() != 5) {
-            otpError.setText("Enter the 5-digit OTP");
-            otpError.setVisibility(View.VISIBLE);
-            return;
-        }
-        otpSubmitting = true;
-        dismissOtpDialog();
-        status.setText("Submitting OTP for " + currentNumber + "...");
-        String js = "window.__lbSubmitOtp && window.__lbSubmitOtp('" + otp + "')";
-        web.evaluateJavascript(js, null);
-    }
-
-    private void dismissOtpDialog() {
-        try {
-            if (otpDialog != null && otpDialog.isShowing()) otpDialog.dismiss();
-        } catch (Exception ignored) {
         }
     }
 
@@ -461,8 +366,6 @@ public class MainActivity extends Activity {
         qIndex = 0;
         tryCount = 1;
         currentNumber = "";
-        otpSubmitting = false;
-        dismissOtpDialog();
         main.removeCallbacksAndMessages(null);
         wipeProceed = null;
         web.evaluateJavascript("window.__lbStop && window.__lbStop()", null);
@@ -559,7 +462,6 @@ public class MainActivity extends Activity {
     protected void onDestroy() {
         main.removeCallbacksAndMessages(null);
         wipeProceed = null;
-        dismissOtpDialog();
         if (web != null) {
             try {
                 web.stopLoading();
