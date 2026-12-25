@@ -3,14 +3,14 @@
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:orientation="vertical"
-    android:background="@color/kilo_surface"
+    android:background="#FFFFFF"
     android:padding="20dp">
 
     <TextView
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:text="Enter OTP"
-        android:textColor="@color/kilo_yellow"
+        android:textColor="#000000"
         android:textSize="20sp"
         android:textStyle="bold" />
 
@@ -20,7 +20,7 @@
         android:layout_height="wrap_content"
         android:layout_marginTop="6dp"
         android:text="5-digit code sent to the number"
-        android:textColor="@color/kilo_muted"
+        android:textColor="#444444"
         android:textSize="13sp" />
 
     <EditText
@@ -28,12 +28,12 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="16dp"
-        android:background="@drawable/bg_input"
+        android:background="@drawable/bg_white_input"
         android:padding="14dp"
         android:gravity="center"
         android:hint="00000"
-        android:textColorHint="#7C8AA5"
-        android:textColor="@color/kilo_text"
+        android:textColorHint="#999999"
+        android:textColor="#000000"
         android:textSize="24sp"
         android:letterSpacing="0.25"
         android:inputType="number"
@@ -45,49 +45,21 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="8dp"
-        android:textColor="#F87171"
+        android:textColor="#000000"
         android:textSize="12sp"
         android:visibility="gone" />
 
-    <LinearLayout
+    <Button
+        android:id="@+id/otpPaste"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="14dp"
-        android:orientation="horizontal">
-
-        <Button
-            android:id="@+id/otpPaste"
-            android:layout_width="0dp"
-            android:layout_height="48dp"
-            android:layout_weight="1"
-            android:layout_marginEnd="10dp"
-            android:background="@drawable/btn_secondary"
-            android:text="Paste"
-            android:textAllCaps="false"
-            android:textColor="@color/kilo_text"
-            android:textSize="15sp" />
-
-        <Button
-            android:id="@+id/otpSubmit"
-            android:layout_width="0dp"
-            android:layout_height="48dp"
-            android:layout_weight="1"
-            android:background="@drawable/btn_primary"
-            android:text="Submit"
-            android:textAllCaps="false"
-            android:textColor="#0B1220"
-            android:textSize="15sp"
-            android:textStyle="bold" />
-    </LinearLayout>
+        android:text="Paste" />
 
     <Button
         android:id="@+id/otpCancel"
         android:layout_width="match_parent"
-        android:layout_height="42dp"
-        android:layout_marginTop="8dp"
-        android:background="@android:color/transparent"
-        android:text="Cancel"
-        android:textAllCaps="false"
-        android:textColor="@color/kilo_muted"
-        android:textSize="13sp" />
+        android:layout_height="wrap_content"
+        android:layout_marginTop="4dp"
+        android:text="Cancel" />
 </LinearLayout>

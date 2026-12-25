@@ -1,12 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="KiloTheme" parent="@android:style/Theme.Material.NoActionBar">
+    <style name="KiloTheme" parent="@android:style/Theme.Material.Light.NoActionBar">
         <item name="android:windowBackground">@color/kilo_bg</item>
         <item name="android:statusBarColor">@color/kilo_bg</item>
         <item name="android:navigationBarColor">@color/kilo_bg</item>
-        <item name="android:colorAccent">@color/kilo_yellow</item>
-        <item name="android:colorPrimary">@color/kilo_yellow</item>
-        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:colorAccent">@color/kilo_text</item>
+        <item name="android:colorPrimary">@color/kilo_text</item>
+        <item name="android:windowLightStatusBar">true</item>
         <item name="android:textColorPrimary">@color/kilo_text</item>
+        <item name="android:alertDialogTheme">@android:style/Theme.Material.Light.Dialog.Alert</item>
     </style>
 </resources>

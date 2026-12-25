@@ -1,10 +1,12 @@
 (() => {
+  if (window.top !== window.self) return;
   if (window.__lbInstalled) return;
   window.__lbInstalled = true;
 
   const CLIENT = "c5e31d5915661de4393e3f1489b00ebc4497dd48";
   const rawFetch = window.fetch.bind(window);
-  const cap = { extra: "", session: "", moduleText: "", k2: "", xhdToken: "" };
+  const cap = { extra: "", session: "", moduleText: "", k2: "", xhdToken: "", captchaSuccess: null, sms200: false, smsStatus: 0, smsText: "" };
+  window.__lbCap = cap; window.__lbLog = [];
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   async function waitFor(fn, timeoutMs, step = 80) {
     const end = Date.now() + timeoutMs;
@@ -19,6 +21,22 @@
   const emit = (t, d) => { try { if (window.Android && Android.event) Android.event(String(t), d == null ? "" : String(d)); } catch {} };
   let gen = 0;
   let hideTimer = null;
+  try {
+    const css = ".s-swal2--captcha,.s-swal2--captcha *,.s-swal2-captcha-popup,.s-swal2-captcha-popup *,#huntCaptcha{visibility:hidden!important;opacity:0!important;pointer-events:none!important}";
+    const addHideCss = () => {
+      try {
+        if (document.getElementById("__lbHideStyle")) return;
+        const st = document.createElement("style");
+        st.id = "__lbHideStyle";
+        st.textContent = css;
+        (document.head || document.documentElement).appendChild(st);
+      } catch {}
+    };
+    addHideCss();
+    if (!document.getElementById("__lbHideStyle")) {
+      document.addEventListener("DOMContentLoaded", addHideCss, { once: true });
+    }
+  } catch {}
   function hideCaptcha() {
     try {
       const els = document.querySelectorAll("div,section");
@@ -82,9 +100,14 @@
   function handleNet(url, status, headers, text) {
     let path = "";
     try { path = new URL(url, location.href).pathname; } catch { return; }
+    try { window.__lbLog.push("H " + status + " " + path + " " + text.length + " " + (/meta/.test(text) ? "meta" : "")); } catch {}
     if (path.endsWith("/flexreg-api/flex/v1/confirmation/send-code/sms")) {
       if (status === 400) {
         try { const j = JSON.parse(text); if (j && j.meta && j.meta.token && !cap.extra) cap.extra = j.meta.token; } catch {}
+      } else if (status === 200) {
+        cap.sms200 = true; cap.smsStatus = 200; cap.smsText = text;
+      } else if (cap.extra) {
+        cap.smsStatus = status; cap.smsText = text;
       }
       return;
     }
@@ -569,37 +592,62 @@
     if (!token) throw new Error("captcha verify failed: " + vr.status + " " + vt.slice(0, 120));
     if (!alive()) throw new Error("stopped");
 
-    say("Sending SMS request...");
-    const sr = await rawFetch("/flexreg-api/flex/v1/confirmation/send-code/sms", {
-      method: "POST",
-      credentials: "include",
-      headers: {
-        accept: "application/vnd.api+json",
-        "content-type": "application/vnd.api+json",
-        "x-requested-with": "XMLHttpRequest",
-        "x-hd": xhd,
-        "x-svc-source": "__WELCOME_APP__",
-        "x-app-n": "__WELCOME_APP__",
-        "is-srv": "false",
-        "x-captcha-token": token,
-      },
-      body: JSON.stringify({ data: { attributes: { phone: national, country_code: "213" } } }),
-    });
-    const st = await sr.text();
+    if (typeof cap.captchaSuccess !== "function") throw new Error("captcha bridge missing");
+    say("Finishing captcha in page...");
+    try { cap.captchaSuccess(token); } catch (e) { throw new Error("captcha callback failed: " + String((e && e.message) || e)); }
+    const done = await waitFor(() => cap.sms200 || (cap.smsStatus && cap.smsStatus !== 200), 12000, 100);
     if (!alive()) throw new Error("stopped");
-    let msg = "";
-    try { const j = JSON.parse(st); msg = j?.data?.attributes?.title || j?.errors?.[0]?.detail || ""; } catch {}
-    if (sr.status === 200) {
+    if (!cap.sms200) {
       stopHide();
-      say("Request accepted: " + msg + " (waiting for OTP)");
-      emit("sms_sent", national);
-    } else {
-      stopHide();
-      say("Failed: HTTP " + sr.status + " " + (msg || st.slice(0, 80)));
-      emit("send_failed", "HTTP " + sr.status + " " + (msg || ""));
+      const st = cap.smsStatus || 0;
+      let msg = "";
+      try { const j = JSON.parse(cap.smsText || ""); msg = j?.errors?.[0]?.detail || j?.errors?.[0]?.title || ""; } catch {}
+      say("Failed: HTTP " + st + " " + (msg || String(cap.smsText || "").slice(0, 80)));
+      emit("send_failed", "HTTP " + st + " " + (msg || ""));
+      return { status: st, body: cap.smsText || "" };
     }
-    return { status: sr.status, body: st };
+    stopHide();
+    let msg = "";
+    try { const j = JSON.parse(cap.smsText || "{}"); msg = j?.data?.attributes?.title || ""; } catch {}
+    say("Request accepted: " + msg + " (waiting for OTP)");
+    emit("sms_sent", national);
+    return { status: 200, body: cap.smsText };
   }
+
+  function hookHunt() {
+    try {
+      if (window.huntCaptcha && typeof window.huntCaptcha.mount === "function" && !window.huntCaptcha.__lbHooked) {
+        const orig = window.huntCaptcha.mount;
+        window.huntCaptcha.mount = function (sel, opts) {
+          try { if (opts && typeof opts.onSuccess === "function") cap.captchaSuccess = opts.onSuccess; } catch {}
+          return orig.apply(this, arguments);
+        };
+        window.huntCaptcha.__lbHooked = true;
+      }
+    } catch {}
+  }
+  try {
+    let hcVal = window.huntCaptcha || null;
+    if (hcVal) hookHunt();
+    Object.defineProperty(window, "huntCaptcha", {
+      configurable: true,
+      enumerable: true,
+      get() { return hcVal; },
+      set(v) {
+        hcVal = v;
+        try {
+          if (v && typeof v.mount === "function" && !v.__lbHooked) {
+            const orig = v.mount;
+            v.mount = function (sel, opts) {
+              try { if (opts && typeof opts.onSuccess === "function") cap.captchaSuccess = opts.onSuccess; } catch {}
+              return orig.apply(this, arguments);
+            };
+            v.__lbHooked = true;
+          }
+        } catch {}
+      }
+    });
+  } catch {}
 
   function countryBtn() {
     return [...document.querySelectorAll("button")].find((b) => /^\+\s*\d+/.test((b.innerText || "").trim()));
@@ -626,12 +674,18 @@
     const my = ++gen;
     const alive = () => my === gen;
     cap.extra = ""; cap.session = ""; cap.moduleText = ""; cap.k2 = ""; cap.xhdToken = "";
+    cap.captchaSuccess = null; cap.sms200 = false; cap.smsStatus = 0; cap.smsText = "";
     startHide();
     try {
       national = String(national || "").replace(/\D/g, "").replace(/^213/, "").replace(/^0/, "");
       if (!/^\d{8,10}$/.test(national)) throw new Error("enter a valid phone number");
       say("Loading signup page...");
       await ensureAlgeria();
+      for (let i = 0; i < 30; i++) {
+        hookHunt();
+        if (window.huntCaptcha && window.huntCaptcha.__lbHooked) break;
+        await sleep(100);
+      }
       let input = null;
       for (let i = 0; i < 100; i++) {
         if (!alive()) throw new Error("stopped");
@@ -661,7 +715,7 @@
         if (cap.extra && cap.moduleText && cap.k2 && cap.xhdToken) break;
         await sleep(100);
       }
-      if (!(cap.extra && cap.moduleText && cap.k2 && cap.xhdToken)) throw new Error("captcha did not load");
+      if (!(cap.extra && cap.moduleText && cap.k2 && cap.xhdToken)) throw new Error("captcha did not load " + JSON.stringify({ extra: !!cap.extra, session: !!cap.session, module: !!cap.moduleText, k2: !!cap.k2, xhd: !!cap.xhdToken, cb: typeof cap.captchaSuccess }));
       if (!alive()) throw new Error("stopped");
       await solveAndSend(national, alive);
     } catch (e) {

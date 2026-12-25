@@ -26,11 +26,16 @@ import android.widget.Button;
 import android.widget.EditText;
 import android.widget.TextView;
 
+import androidx.webkit.ScriptHandler;
+import androidx.webkit.WebViewCompat;
+import androidx.webkit.WebViewFeature;
+
 import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -47,6 +52,7 @@ public class MainActivity extends Activity {
     private TextView status;
     private String assetSolver = "";
     private String solverJs = "";
+    private ScriptHandler docScript = null;
     private String pendingNumber = null;
     private int pageGen = 0;
     private int clearSeq = 0;
@@ -103,9 +109,8 @@ public class MainActivity extends Activity {
         web = findViewById(R.id.web);
 
         assetSolver = readAsset("solver.js");
-        SharedPreferences prefs = getSharedPreferences("linebet", MODE_PRIVATE);
-        solverJs = prefs.getString("solver_js", "");
-        if (solverJs == null || solverJs.length() < 200) solverJs = assetSolver;
+        solverJs = assetSolver;
+        refreshSolverCache();
 
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true);
@@ -132,8 +137,20 @@ public class MainActivity extends Activity {
                 if (!processing || pendingNumber == null) return;
                 if (url == null || !url.contains("linebet.com")) return;
                 final int gen = pageGen;
+                final String n = pendingNumber;
+                pendingNumber = null;
                 status.setText("Loading solver...");
-                fetchLatestSolverAndInject(view, gen);
+                web.evaluateJavascript("typeof window.__lbSend === 'function'", res -> {
+                    if (gen != pageGen || !processing) return;
+                    if ("true".equals(res)) {
+                        sendToSolver(n);
+                    } else {
+                        web.evaluateJavascript(solverJs, r -> {
+                            if (gen == pageGen && processing) sendToSolver(n);
+                        });
+                    }
+                });
+                refreshSolverCache();
             }
         });
 
@@ -183,33 +200,37 @@ public class MainActivity extends Activity {
         }
     }
 
-    private void fetchLatestSolverAndInject(WebView view, int gen) {
+    private void refreshSolverCache() {
         new Thread(() -> {
             String remote = null;
             for (String u : SOLVER_URLS) {
-                String t = fetchText(u + "?t=" + System.currentTimeMillis());
+                String t = fetchText(u + "?t=" + System.currentTimeMillis() + Math.random());
                 if (t != null && t.length() > 200 && t.contains("__lbSend")) {
                     remote = t;
                     break;
                 }
             }
             final String got = remote;
+            if (got == null) return;
             runOnUiThread(() -> {
-                if (gen != pageGen || !processing || pendingNumber == null || view != web) return;
-                if (got != null) {
-                    solverJs = got;
-                    getSharedPreferences("linebet", MODE_PRIVATE).edit().putString("solver_js", got).apply();
-                } else if (solverJs == null || solverJs.length() < 200) {
-                    solverJs = assetSolver;
-                }
-                final String n = pendingNumber;
-                pendingNumber = null;
-                web.evaluateJavascript(solverJs, result -> {
-                    if (gen != pageGen || !processing) return;
-                    sendToSolver(n);
-                });
+                solverJs = got;
+                getSharedPreferences("linebet", MODE_PRIVATE).edit().putString("solver_js", got).apply();
+                registerDocStart();
             });
         }).start();
+    }
+
+    private void registerDocStart() {
+        try {
+            if (docScript != null) {
+                try { docScript.remove(); } catch (Exception ignored) {}
+                docScript = null;
+            }
+            if (WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {
+                docScript = WebViewCompat.addDocumentStartJavaScript(web, solverJs, Collections.singleton("https://linebet.com"));
+            }
+        } catch (Exception ignored) {
+        }
     }
 
     private String cleanNumber(String raw) {
@@ -357,7 +378,6 @@ public class MainActivity extends Activity {
         otpInput = view.findViewById(R.id.otpInput);
         otpError = view.findViewById(R.id.otpError);
         Button paste = view.findViewById(R.id.otpPaste);
-        Button submit = view.findViewById(R.id.otpSubmit);
         Button cancel = view.findViewById(R.id.otpCancel);
 
         otpInput.addTextChangedListener(new TextWatcher() {
@@ -371,14 +391,19 @@ public class MainActivity extends Activity {
 
         paste.setOnClickListener(v -> {
             try {
-                String digits = clipboardText().replaceAll("\\D", "");
-                if (digits.length() >= 5) digits = digits.substring(0, 5);
+                String raw = clipboardText();
+                String digits = "";
+                Matcher m = Pattern.compile("(\\d{5})").matcher(raw == null ? "" : raw);
+                if (m.find()) digits = m.group(1);
+                else {
+                    digits = (raw == null ? "" : raw).replaceAll("\\D", "");
+                    if (digits.length() > 5) digits = digits.substring(0, 5);
+                }
                 otpInput.setText(digits);
                 otpInput.setSelection(otpInput.getText().length());
             } catch (Exception ignored) {
             }
         });
-        submit.setOnClickListener(v -> submitOtpFromDialog());
         cancel.setOnClickListener(v -> {
             dismissOtpDialog();
             processing = false;
@@ -507,7 +532,10 @@ public class MainActivity extends Activity {
                     db.clearFormData();
                     db.clearHttpAuthUsernamePassword();
                     if (loadAfter) {
-                        if (processing && pendingNumber != null) web.loadUrl(URL);
+                        if (processing && pendingNumber != null) {
+                            registerDocStart();
+                            web.loadUrl(URL);
+                        }
                     } else {
                         web.loadUrl("about:blank");
                     }
