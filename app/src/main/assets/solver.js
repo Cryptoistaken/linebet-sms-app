@@ -7,6 +7,9 @@
   const cap = { extra: "", session: "", moduleText: "", k2: "", xhdToken: "" };
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const say = (m) => { try { if (window.Android && Android.status) Android.status(String(m)); } catch {} };
+  const emit = (t, d) => { try { if (window.Android && Android.event) Android.event(String(t), d == null ? "" : String(d)); } catch {} };
+  let gen = 0;
+  window.__lbStop = () => { gen++; say("Stopped"); };
 
   function hdrsObj(h) {
     const o = {};
@@ -519,8 +522,13 @@
     const st = await sr.text();
     let msg = "";
     try { const j = JSON.parse(st); msg = j?.data?.attributes?.title || j?.errors?.[0]?.detail || ""; } catch {}
-    if (sr.status === 200) say("Request accepted: " + msg + " (OTP not checked)");
-    else say("Failed: HTTP " + sr.status + " " + (msg || st.slice(0, 80)));
+    if (sr.status === 200) {
+      say("Request accepted: " + msg + " (waiting for OTP)");
+      emit("sms_sent", national);
+    } else {
+      say("Failed: HTTP " + sr.status + " " + (msg || st.slice(0, 80)));
+      emit("send_failed", "HTTP " + sr.status + " " + (msg || ""));
+    }
     return { status: sr.status, body: st };
   }
 
@@ -541,6 +549,8 @@
   }
 
   window.__lbSend = async function (national) {
+    const my = ++gen;
+    const alive = () => my === gen;
     cap.extra = ""; cap.session = ""; cap.moduleText = ""; cap.k2 = ""; cap.xhdToken = "";
     try {
       national = String(national || "").replace(/\D/g, "").replace(/^213/, "").replace(/^0/, "");
@@ -549,6 +559,7 @@
       await ensureAlgeria();
       let input = null;
       for (let i = 0; i < 100; i++) {
+        if (!alive()) throw new Error("stopped");
         input = document.querySelector('input[type="tel"]');
         if (input) break;
         await sleep(200);
@@ -565,16 +576,65 @@
       if (!btn) throw new Error("Send via SMS button not found");
       for (let i = 0; i < 20 && btn.disabled; i++) await sleep(150);
       if (btn.disabled) throw new Error("Send via SMS button is disabled");
+      if (!alive()) throw new Error("stopped");
       btn.click();
       for (let i = 0; i < 300; i++) {
+        if (!alive()) throw new Error("stopped");
         if (cap.extra && cap.moduleText && cap.k2 && cap.xhdToken) break;
         await sleep(100);
       }
       if (!(cap.extra && cap.moduleText && cap.k2 && cap.xhdToken)) throw new Error("captcha did not load");
-      const r = await solveAndSend(national);
-      if (r.status === 200) setTimeout(() => { try { location.reload(); } catch {} }, 1800);
+      if (!alive()) throw new Error("stopped");
+      await solveAndSend(national);
     } catch (e) {
-      say("Error: " + String((e && e.message) || e));
+      const msg = String((e && e.message) || e);
+      if (msg !== "stopped") {
+        say("Error: " + msg);
+        emit("send_failed", msg);
+      }
+    }
+  };
+
+  window.__lbSubmitOtp = async function (otp) {
+    try {
+      otp = String(otp || "").replace(/\D/g, "");
+      if (!otp) throw new Error("empty OTP");
+      const inputs = [...document.querySelectorAll("input")].filter((i) => i.offsetParent !== null);
+      let codeInput = inputs.find((i) => /confirm|code|otp/i.test(((i.placeholder || "") + " " + (i.name || "") + " " + (i.id || "") + " " + (i.getAttribute("aria-label") || ""))));
+      if (!codeInput) {
+        const label = [...document.querySelectorAll("label,span,div,p")].find((el) => /confirmation code/i.test((el.innerText || "").trim()) && (el.innerText || "").length < 80);
+        if (label) {
+          const box = label.closest("div,label");
+          if (box) codeInput = box.querySelector("input");
+        }
+      }
+      if (!codeInput) throw new Error("confirmation code field not found");
+      say("Typing OTP " + otp + "...");
+      const desc = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value");
+      codeInput.focus();
+      desc.set.call(codeInput, otp);
+      codeInput.dispatchEvent(new Event("input", { bubbles: true }));
+      codeInput.dispatchEvent(new Event("change", { bubbles: true }));
+      await sleep(800);
+      const confirm = [...document.querySelectorAll("button")].find((b) => /^confirm$/i.test((b.innerText || "").trim()));
+      if (confirm) {
+        for (let i = 0; i < 20 && confirm.disabled; i++) await sleep(200);
+        if (!confirm.disabled) confirm.click();
+      }
+      await sleep(2500);
+      const reg = [...document.querySelectorAll("button")].find((b) => /^register$/i.test((b.innerText || "").trim()));
+      if (reg) {
+        for (let i = 0; i < 20 && reg.disabled; i++) await sleep(200);
+        if (!reg.disabled) reg.click();
+        else say("Register button still disabled after OTP");
+      }
+      await sleep(2000);
+      say("OTP submitted - waiting for second SMS");
+      emit("otp_submitted", otp);
+    } catch (e) {
+      const msg = String((e && e.message) || e);
+      say("OTP error: " + msg);
+      emit("otp_failed", msg);
     }
   };
   say("Ready");
