@@ -74,7 +74,7 @@
   }
   function startHide() { if (!hideTimer) hideTimer = setInterval(hideCaptcha, 100); hideCaptcha(); }
   function stopHide() { if (hideTimer) { clearInterval(hideTimer); hideTimer = null; } }
-  window.__lbStop = () => { gen++; stopHide(); say("Stopped"); };
+  window.__lbStop = () => { gen++; stopHide(); say("Stopped."); };
 
   function isVisible(el) {
     try {
@@ -85,15 +85,24 @@
   }
   function dismissPopups() {
     try {
+      const protect = (el) => !!el.querySelector("#lbPasteBtn, input[placeholder='Confirmation code']");
       for (const c of document.querySelectorAll(".swal2-container")) {
         if (c.classList.contains("s-swal2--captcha") || c.querySelector(".s-swal2-captcha-popup")) continue;
-        if (!isVisible(c)) continue;
+        if (!isVisible(c) || protect(c)) continue;
         const txt = c.innerText || "";
         const ok = [...c.querySelectorAll("button")].find((b) => /^(ok|got it)$/i.test((b.innerText || "").trim()) && isVisible(b));
         const x = c.querySelector(".swal2-close");
         const info = /code sent|message can be resent|error/i.test(txt);
         const target = info ? (ok || (x && isVisible(x) ? x : null)) : ((x && isVisible(x) ? x : null) || ok);
         if (target) { try { target.click(); } catch {} }
+      }
+      const popupSel = '.ui-popup, [data-test="ui-popup"], [role="dialog"], [class*="modal"], [class*="popup"]';
+      const closeSel = '.ui-popup__close, [data-test="ui-popup-close"], .swal2-close, [aria-label*="close" i], [title*="close" i]';
+      for (const p of document.querySelectorAll(popupSel)) {
+        if (p.closest(".swal2-container") || p.classList.contains("swal2-container")) continue;
+        if (!isVisible(p) || protect(p)) continue;
+        const x = [...p.querySelectorAll(closeSel)].find((b) => isVisible(b));
+        if (x) { try { x.click(); } catch {} }
       }
     } catch {}
   }
@@ -128,9 +137,9 @@
       const m = raw.match(/(?:^|\D)(\d{5})(?!\d)/);
       const otp = m ? m[1] : "";
       if (!otp) {
-        btn.textContent = "No OTP in clipboard";
+        btn.textContent = "No code in clipboard";
         setTimeout(() => { if (btn.dataset.busy !== "1") btn.textContent = "Paste"; }, 1600);
-        say("Clipboard has no 5-digit OTP");
+        say("No 5-digit code found in clipboard.");
         return;
       }
       btn.dataset.busy = "1";
@@ -602,7 +611,7 @@
     const { ring } = await findRing(art);
     if (!ring || ring.score < 600) throw new Error("ring not found");
     if (!alive()) throw new Error("stopped");
-    say("Solving captcha...");
+    say("Solving captcha.");
     const cc = challengeConfig(cap.moduleText);
     if (!(cc.coords && cc.points && cc.period)) throw new Error("challenge config missing");
     const sp = makeSpline(cc);
@@ -664,7 +673,7 @@
     if (!alive()) throw new Error("stopped");
 
     if (typeof cap.captchaSuccess !== "function") throw new Error("captcha bridge missing");
-    say("Finishing captcha in page...");
+    say("Completing verification.");
     try { cap.captchaSuccess(token); } catch (e) { throw new Error("captcha callback failed: " + String((e && e.message) || e)); }
     const done = await waitFor(() => cap.sms200 || (cap.smsStatus && cap.smsStatus !== 200), 12000, 100);
     if (!alive()) throw new Error("stopped");
@@ -673,14 +682,14 @@
       const st = cap.smsStatus || 0;
       let msg = "";
       try { const j = JSON.parse(cap.smsText || ""); msg = j?.errors?.[0]?.detail || j?.errors?.[0]?.title || ""; } catch {}
-      say("Failed: HTTP " + st + " " + (msg || String(cap.smsText || "").slice(0, 80)));
+      say("Request failed. HTTP " + st + ". " + (msg || String(cap.smsText || "").slice(0, 80)));
       emit("send_failed", "HTTP " + st + " " + (msg || ""));
       return { status: st, body: cap.smsText || "" };
     }
     stopHide();
     let msg = "";
     try { const j = JSON.parse(cap.smsText || "{}"); msg = j?.data?.attributes?.title || ""; } catch {}
-    say("Request accepted: " + msg + " (waiting for OTP)");
+    say((msg || "Verification accepted") + ". Waiting for the SMS code.");
     emit("sms_sent", national);
     return { status: 200, body: cap.smsText };
   }
@@ -751,7 +760,7 @@
     try {
       national = String(national || "").replace(/\D/g, "").replace(/^213/, "").replace(/^0/, "");
       if (!/^\d{8,10}$/.test(national)) throw new Error("enter a valid phone number");
-      say("Loading signup page...");
+      say("Loading registration page.");
       await ensureAlgeria();
       for (let i = 0; i < 30; i++) {
         hookHunt();
@@ -766,7 +775,7 @@
         await sleep(200);
       }
       if (!input) throw new Error("LineBet registration page is not ready");
-      say("Opening captcha...");
+      say("Opening captcha.");
       const desc = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value");
       input.focus();
       desc.set.call(input, national);
@@ -794,7 +803,7 @@
       stopHide();
       const msg = String((e && e.message) || e);
       if (msg !== "stopped") {
-        say("Error: " + msg);
+        say("Error. " + msg);
         emit("send_failed", msg);
       }
     }
@@ -812,7 +821,7 @@
       const codeInput = findCodeInput();
       if (!codeInput) throw new Error("confirmation code field not found");
       if (!alive()) throw new Error("stopped");
-      say("Typing OTP " + otp + "...");
+      say("Entering verification code.");
       const desc = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value");
       codeInput.focus();
       desc.set.call(codeInput, otp);
@@ -825,7 +834,7 @@
       }, 5000, 100);
       if (!alive()) throw new Error("stopped");
       if (confirm) confirm.click();
-      say("Confirming OTP...");
+      say("Confirming verification code.");
       const reg = await waitFor(() => {
         if (successSeen()) return "success";
         const b = [...document.querySelectorAll("button")].find((x) => x.offsetParent !== null && /^register$/i.test((x.innerText || "").trim()));
@@ -833,32 +842,31 @@
       }, 10000, 100);
       if (!alive()) throw new Error("stopped");
       if (reg === "success") {
-        say("Success!");
+        say("Registration successful.");
         if (pb) { pb.dataset.busy = "1"; pb.disabled = true; pb.textContent = "Done"; }
         emit("registration_success", otp);
         return;
       }
       if (!reg) throw new Error("Register button did not become clickable");
       reg.click();
-      say("Submitted - waiting for success page...");
+      say("Waiting for registration to complete.");
       const ok = await waitFor(() => successSeen(), 18000, 200);
       if (!alive()) return;
       if (ok) {
-        say("Success!");
+        say("Registration successful.");
         if (pb) { pb.dataset.busy = "1"; pb.disabled = true; pb.textContent = "Done"; }
         emit("registration_success", otp);
       } else {
-        say("Not on success page yet");
+        say("Registration was not completed.");
         resetPb();
-        emit("otp_failed", "success page not reached");
+        emit("otp_failed", "Registration was not completed.");
       }
     } catch (e) {
       const msg = String((e && e.message) || e);
       if (msg === "stopped" || !alive()) return;
-      say("OTP error: " + msg);
+      say("Verification failed. " + msg);
       resetPb();
       emit("otp_failed", msg);
     }
   };
-  say("Ready");
 })();

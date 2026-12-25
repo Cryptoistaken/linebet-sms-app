@@ -46,6 +46,7 @@ public class MainActivity extends Activity {
     private WebView web;
     private EditText phone;
     private TextView status;
+    private Button actionButton;
     private String assetSolver = "";
     private String solverJs = "";
     private ScriptHandler docScript = null;
@@ -135,7 +136,7 @@ public class MainActivity extends Activity {
                 final int gen = pageGen;
                 final String n = pendingNumber;
                 pendingNumber = null;
-                status.setText("Loading solver...");
+                status.setText("Preparing registration page.");
                 web.evaluateJavascript("typeof window.__lbSend === 'function'", res -> {
                     if (gen != pageGen || !processing) return;
                     if ("true".equals(res)) {
@@ -150,13 +151,18 @@ public class MainActivity extends Activity {
             }
         });
 
-        Button register = findViewById(R.id.register);
-        register.setOnClickListener(v -> onRegisterPressed());
+        actionButton = findViewById(R.id.register);
+        actionButton.setOnClickListener(v -> onActionPressed());
         View clear = findViewById(R.id.clear);
         clear.setOnClickListener(v -> onClearPressed());
 
         web.loadUrl("about:blank");
-        status.setText("Ready. Enter numbers and press Register.");
+        status.setText("Ready. Enter phone numbers and press Register.");
+    }
+
+    private void setRunning(boolean running) {
+        processing = running;
+        if (actionButton != null) actionButton.setText(running ? "Stop" : "Register");
     }
 
     private String readAsset(String name) {
@@ -276,9 +282,9 @@ public class MainActivity extends Activity {
         }
     }
 
-    private void onRegisterPressed() {
+    private void onActionPressed() {
         if (processing) {
-            status.setText("Already running...");
+            stopRun();
             return;
         }
         String raw = phone.getText() == null ? "" : phone.getText().toString();
@@ -295,17 +301,33 @@ public class MainActivity extends Activity {
             }
         }
         if (nums.isEmpty()) {
-            status.setText("Enter at least one valid phone number");
+            status.setText("Enter at least one valid phone number.");
             return;
         }
         queue.clear();
         queue.addAll(nums);
         qIndex = 0;
         tryCount = 1;
-        processing = true;
+        setRunning(true);
         currentNumber = queue.get(0);
-        status.setText("(" + (qIndex + 1) + "/" + queue.size() + ") " + currentNumber + " — clearing browser...");
+        status.setText("Number 1 of " + queue.size() + ". Clearing browser data for " + currentNumber + ".");
         startNumberWithClear(currentNumber);
+    }
+
+    private void stopRun() {
+        setRunning(false);
+        pendingNumber = null;
+        qIndex = 0;
+        tryCount = 1;
+        currentNumber = "";
+        main.removeCallbacks(wipeTimeout);
+        wipeProceed = null;
+        try {
+            web.stopLoading();
+        } catch (Exception ignored) {
+        }
+        web.evaluateJavascript("window.__lbStop && window.__lbStop()", null);
+        status.setText("Stopped.");
     }
 
     private void startNumberWithClear(String national) {
@@ -316,13 +338,13 @@ public class MainActivity extends Activity {
     private void retryCurrentNumber(String error) {
         if (tryCount < 3) {
             tryCount++;
-            status.setText("(" + (qIndex + 1) + "/" + queue.size() + ") " + currentNumber + " — retry " + tryCount + "/3...");
+            status.setText("Number " + (qIndex + 1) + " of " + queue.size() + ". Retrying " + currentNumber + ". Attempt " + tryCount + " of 3.");
             pendingNumber = currentNumber;
             pageGen++;
             web.stopLoading();
             web.loadUrl(URL);
         } else {
-            status.setText(currentNumber + " failed after 3 attempts (" + error + ") — next");
+            status.setText(currentNumber + " failed after 3 attempts. Moving to next number.");
             advanceAfterNumber();
         }
     }
@@ -332,37 +354,37 @@ public class MainActivity extends Activity {
         tryCount = 1;
         if (qIndex < queue.size()) {
             currentNumber = queue.get(qIndex);
-            status.setText("(" + (qIndex + 1) + "/" + queue.size() + ") " + currentNumber + " — clearing browser...");
+            status.setText("Number " + (qIndex + 1) + " of " + queue.size() + ". Clearing browser data for " + currentNumber + ".");
             startNumberWithClear(currentNumber);
         } else {
-            processing = false;
+            setRunning(false);
             pendingNumber = null;
-            status.setText("All done ✅");
+            status.setText("All numbers completed.");
         }
     }
 
     private void sendToSolver(String national) {
-        status.setText("(" + (qIndex + 1) + "/" + queue.size() + ") " + national + " — solving captcha " + tryCount + "/3...");
-        String js = "window.__lbSend ? window.__lbSend('" + national + "') : Android.status('Solver not loaded')";
+        status.setText("Number " + (qIndex + 1) + " of " + queue.size() + ". Solving captcha for " + national + ". Attempt " + tryCount + " of 3.");
+        String js = "window.__lbSend ? window.__lbSend('" + national + "') : Android.status('Solver not loaded.')";
         web.evaluateJavascript(js, null);
     }
 
     private void onSolverEvent(String type, String data) {
         if (!processing) return;
         if ("sms_sent".equals(type)) {
-            status.setText("SMS sent to " + currentNumber + " — tap Paste on the page");
+            status.setText("SMS sent to " + currentNumber + ". Tap Paste on the page.");
         } else if ("send_failed".equals(type)) {
             retryCurrentNumber(data);
         } else if ("otp_failed".equals(type)) {
-            status.setText("OTP not accepted — copy new code and tap Paste again");
+            status.setText("Verification failed. Copy the new code and tap Paste again.");
         } else if ("registration_success".equals(type)) {
-            status.setText("Done ✅ " + currentNumber);
+            status.setText("Registration complete for " + currentNumber + ".");
             advanceAfterNumber();
         }
     }
 
     private void onClearPressed() {
-        processing = false;
+        setRunning(false);
         pendingNumber = null;
         qIndex = 0;
         tryCount = 1;
@@ -371,7 +393,7 @@ public class MainActivity extends Activity {
         wipeProceed = null;
         web.evaluateJavascript("window.__lbStop && window.__lbStop()", null);
         clearBrowserData(false);
-        status.setText("Browser data cleared");
+        status.setText("Browser data cleared.");
     }
 
     private void finishWipe() {
@@ -444,11 +466,11 @@ public class MainActivity extends Activity {
                         web.loadUrl("about:blank");
                     }
                 } catch (Exception e) {
-                    status.setText("Clear failed: " + e.getMessage());
+                    status.setText("Could not clear browser data. " + e.getMessage());
                 }
             }));
         } catch (Exception e) {
-            status.setText("Clear failed: " + e.getMessage());
+            status.setText("Could not clear browser data. " + e.getMessage());
         }
     }
 
