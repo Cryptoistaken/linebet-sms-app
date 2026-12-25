@@ -61,6 +61,7 @@ public class MainActivity extends Activity {
     private int qIndex = 0;
     private int tryCount = 1;
     private boolean processing = false;
+    private boolean smsSent = false;
     private String currentNumber = "";
 
     private final Handler main = new Handler(Looper.getMainLooper());
@@ -80,8 +81,21 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public String clipboard() {
-            String t = clipboardText();
-            return t == null ? "" : t;
+            final String[] out = {""};
+            final java.util.concurrent.CountDownLatch latch = new java.util.concurrent.CountDownLatch(1);
+            runOnUiThread(() -> {
+                try {
+                    out[0] = clipboardText();
+                } catch (Exception ignored) {
+                } finally {
+                    latch.countDown();
+                }
+            });
+            try {
+                latch.await(1500, java.util.concurrent.TimeUnit.MILLISECONDS);
+            } catch (InterruptedException ignored) {
+            }
+            return out[0] == null ? "" : out[0];
         }
 
         @JavascriptInterface
@@ -131,10 +145,13 @@ public class MainActivity extends Activity {
 
             @Override
             public void onPageFinished(WebView view, String url) {
-                if (!processing || pendingNumber == null) return;
+                if (!processing) return;
                 if (url == null || !url.contains("linebet.com")) return;
+                if (smsSent) return;
+                if (url.matches("(?s).*[?&]type=success.*")) return;
+                String n = pendingNumber != null ? pendingNumber : currentNumber;
+                if (n == null || n.isEmpty()) return;
                 final int gen = pageGen;
-                final String n = pendingNumber;
                 pendingNumber = null;
                 status.setText("Preparing registration page.");
                 web.evaluateJavascript("typeof window.__lbSend === 'function'", res -> {
@@ -308,6 +325,7 @@ public class MainActivity extends Activity {
         queue.addAll(nums);
         qIndex = 0;
         tryCount = 1;
+        smsSent = false;
         setRunning(true);
         currentNumber = queue.get(0);
         status.setText("Number 1 of " + queue.size() + ". Clearing browser data for " + currentNumber + ".");
@@ -317,6 +335,7 @@ public class MainActivity extends Activity {
     private void stopRun() {
         setRunning(false);
         pendingNumber = null;
+        smsSent = false;
         qIndex = 0;
         tryCount = 1;
         currentNumber = "";
@@ -339,10 +358,9 @@ public class MainActivity extends Activity {
         if (tryCount < 3) {
             tryCount++;
             status.setText("Number " + (qIndex + 1) + " of " + queue.size() + ". Retrying " + currentNumber + ". Attempt " + tryCount + " of 3.");
-            pendingNumber = currentNumber;
-            pageGen++;
-            web.stopLoading();
-            web.loadUrl(URL);
+            pendingNumber = null;
+            web.evaluateJavascript("window.__lbReset && window.__lbReset()", null);
+            sendToSolver(currentNumber);
         } else {
             status.setText(currentNumber + " failed after 3 attempts. Moving to next number.");
             advanceAfterNumber();
@@ -352,6 +370,7 @@ public class MainActivity extends Activity {
     private void advanceAfterNumber() {
         qIndex++;
         tryCount = 1;
+        smsSent = false;
         if (qIndex < queue.size()) {
             currentNumber = queue.get(qIndex);
             status.setText("Number " + (qIndex + 1) + " of " + queue.size() + ". Clearing browser data for " + currentNumber + ".");
@@ -372,6 +391,7 @@ public class MainActivity extends Activity {
     private void onSolverEvent(String type, String data) {
         if (!processing) return;
         if ("sms_sent".equals(type)) {
+            smsSent = true;
             status.setText("SMS sent to " + currentNumber + ". Tap Paste on the page.");
         } else if ("send_failed".equals(type)) {
             retryCurrentNumber(data);
@@ -386,6 +406,7 @@ public class MainActivity extends Activity {
     private void onClearPressed() {
         setRunning(false);
         pendingNumber = null;
+        smsSent = false;
         qIndex = 0;
         tryCount = 1;
         currentNumber = "";

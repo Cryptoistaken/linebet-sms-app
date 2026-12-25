@@ -74,7 +74,24 @@
   }
   function startHide() { if (!hideTimer) hideTimer = setInterval(hideCaptcha, 100); hideCaptcha(); }
   function stopHide() { if (hideTimer) { clearInterval(hideTimer); hideTimer = null; } }
+  function closeCaptchaModal() {
+    try {
+      const roots = new Set();
+      for (const el of document.querySelectorAll(".s-swal2--captcha, .s-swal2-captcha-popup")) {
+        roots.add(el.closest(".swal2-container") || el);
+      }
+      for (const r of roots) {
+        const b = r.querySelector(".swal2-close, .swal2-confirm, button");
+        if (b) { try { b.click(); } catch {} }
+      }
+    } catch {}
+  }
+  function resetState() {
+    cap.extra = ""; cap.session = ""; cap.moduleText = ""; cap.k2 = ""; cap.xhdToken = "";
+    cap.captchaSuccess = null; cap.sms200 = false; cap.smsStatus = 0; cap.smsText = "";
+  }
   window.__lbStop = () => { gen++; stopHide(); say("Stopped."); };
+  window.__lbReset = () => { gen++; stopHide(); resetState(); closeCaptchaModal(); };
 
   function isVisible(el) {
     try {
@@ -83,32 +100,45 @@
       return cs.display !== "none" && cs.visibility !== "hidden" && Number(cs.opacity) > 0 && r.width > 0 && r.height > 0;
     } catch { return false; }
   }
+  function closeBtnIn(el) {
+    const sels = [".swal2-close", ".ui-popup__close", '[data-test="ui-popup-close"]', ".ui-notification-base__close", ".ui-notification-close", '[aria-label*="close" i]', '[title*="close" i]'];
+    for (const s of sels) {
+      for (const b of el.querySelectorAll(s)) if (isVisible(b)) return b;
+    }
+    return [...el.querySelectorAll("button")].find((b) => /^(ok|got it|close|×|x)$/i.test((b.innerText || "").trim()) && isVisible(b)) || null;
+  }
   function dismissPopups() {
     try {
-      const protect = (el) => !!el.querySelector("#lbPasteBtn, input[placeholder='Confirmation code']");
+      const protect = (el) => !!el.querySelector("#lbPasteBtn, #lbPasteItem, .ui-code-confirm-field-list, input[placeholder='Confirmation code']");
       for (const c of document.querySelectorAll(".swal2-container")) {
         if (c.classList.contains("s-swal2--captcha") || c.querySelector(".s-swal2-captcha-popup")) continue;
         if (!isVisible(c) || protect(c)) continue;
-        const txt = c.innerText || "";
-        const ok = [...c.querySelectorAll("button")].find((b) => /^(ok|got it)$/i.test((b.innerText || "").trim()) && isVisible(b));
-        const x = c.querySelector(".swal2-close");
-        const info = /code sent|message can be resent|error/i.test(txt);
-        const target = info ? (ok || (x && isVisible(x) ? x : null)) : ((x && isVisible(x) ? x : null) || ok);
-        if (target) { try { target.click(); } catch {} }
+        const b = closeBtnIn(c);
+        if (b) { try { b.click(); } catch {} }
+      }
+      const notifs = new Set();
+      for (const n of document.querySelectorAll(".ui-notification-base, .ui-notification-snackbar, .ui-notification-alert, .notifications-list > *")) {
+        const root = n.closest(".ui-notification-base, .ui-notification-snackbar, .notifications-list > li, .notifications-list > div") || n;
+        if (isVisible(root) && !protect(root) && !root.closest(".swal2-container")) notifs.add(root);
+      }
+      for (const n of notifs) {
+        const b = closeBtnIn(n);
+        if (b) { try { b.click(); } catch {} }
       }
       const popupSel = '.ui-popup, [data-test="ui-popup"], [role="dialog"], [class*="modal"], [class*="popup"]';
-      const closeSel = '.ui-popup__close, [data-test="ui-popup-close"], .swal2-close, [aria-label*="close" i], [title*="close" i]';
       for (const p of document.querySelectorAll(popupSel)) {
         if (p.closest(".swal2-container") || p.classList.contains("swal2-container")) continue;
         if (!isVisible(p) || protect(p)) continue;
-        const x = [...p.querySelectorAll(closeSel)].find((b) => isVisible(b));
-        if (x) { try { x.click(); } catch {} }
+        const b = [...p.querySelectorAll('.ui-popup__close, [data-test="ui-popup-close"], .swal2-close, [aria-label*="close" i], [title*="close" i]')].find((x) => isVisible(x));
+        if (b) { try { b.click(); } catch {} }
       }
     } catch {}
   }
   function findCodeInput() {
+    const cells = [...document.querySelectorAll(".ui-code-confirm-field-list__input")].filter((i) => i.offsetParent !== null);
+    if (cells.length) return cells[0];
     const inputs = [...document.querySelectorAll("input")].filter((i) => i.offsetParent !== null);
-    let codeInput = inputs.find((i) => /confirm|code|otp/i.test(((i.placeholder || "") + " " + (i.name || "") + " " + (i.id || "") + " " + (i.getAttribute("aria-label") || ""))));
+    let codeInput = inputs.find((i) => !/promo/i.test(i.placeholder || "") && /confirm|code|otp/i.test(((i.placeholder || "") + " " + (i.name || "") + " " + (i.id || "") + " " + (i.getAttribute("aria-label") || ""))));
     if (!codeInput) {
       const label = [...document.querySelectorAll("label,span,div,p")].find((el) => /confirmation code/i.test((el.innerText || "").trim()) && (el.innerText || "").length < 80);
       if (label) {
@@ -123,13 +153,11 @@
     if (document.getElementById("lbPasteBtn")) return true;
     const codeInput = findCodeInput();
     if (!codeInput) return false;
-    const anchor = codeInput.closest(".field-base") || codeInput.closest(".registration-field-phone-confirmation") || codeInput.parentElement;
-    if (!anchor || !anchor.parentElement) return false;
     const btn = document.createElement("button");
     btn.id = "lbPasteBtn";
     btn.type = "button";
     btn.textContent = "Paste";
-    btn.style.cssText = "display:block;width:100%;height:40px;margin-top:8px;border:0;border-radius:8px;background:#42ad55;color:#fff;font-size:14px;font-weight:600;letter-spacing:.3px;text-transform:uppercase;cursor:pointer;box-shadow:none;";
+    btn.style.cssText = "display:inline-flex;align-items:center;justify-content:center;height:32px;padding:0 12px;margin:0;border:0;border-radius:8px;background:rgb(44,175,77);color:#fff;font-family:Roboto,Arial,sans-serif;font-size:19px;font-weight:400;line-height:1;text-transform:none;letter-spacing:normal;cursor:pointer;box-shadow:none;white-space:nowrap;vertical-align:middle;";
     btn.addEventListener("click", async () => {
       if (btn.dataset.busy === "1") return;
       let raw = "";
@@ -137,22 +165,37 @@
       const m = raw.match(/(?:^|\D)(\d{5})(?!\d)/);
       const otp = m ? m[1] : "";
       if (!otp) {
-        btn.textContent = "No code in clipboard";
+        btn.textContent = "No code";
         setTimeout(() => { if (btn.dataset.busy !== "1") btn.textContent = "Paste"; }, 1600);
         say("No 5-digit code found in clipboard.");
         return;
       }
       btn.dataset.busy = "1";
-      btn.textContent = "Submitting...";
+      btn.textContent = "....";
       await window.__lbSubmitOtp(otp);
     });
-    anchor.insertAdjacentElement("afterend", btn);
+    const list = codeInput.closest(".ui-code-confirm-field-list");
+    if (list) {
+      const li = document.createElement("li");
+      li.id = "lbPasteItem";
+      li.style.cssText = "list-style:none;margin:0 0 0 8px;padding:0;display:flex;align-items:center;justify-content:center;background:transparent;border:0;";
+      li.appendChild(btn);
+      list.appendChild(li);
+      return true;
+    }
+    const anchor = codeInput.closest(".field-base") || codeInput.closest(".registration-field-phone-confirmation") || codeInput.parentElement;
+    if (!anchor || !anchor.parentElement) return false;
+    const wrap = document.createElement("div");
+    wrap.id = "lbPasteItem";
+    wrap.style.cssText = "margin-top:8px;display:flex;justify-content:flex-end;";
+    wrap.appendChild(btn);
+    anchor.insertAdjacentElement("afterend", wrap);
     return true;
   }
   let pasteTimer = null;
   function startPasteWatch() {
     ensurePasteButton();
-    if (!pasteTimer) pasteTimer = setInterval(() => { dismissPopups(); ensurePasteButton(); }, 300);
+    if (!pasteTimer) pasteTimer = setInterval(() => { dismissPopups(); ensurePasteButton(); }, 200);
   }
   startPasteWatch();
 
@@ -753,9 +796,9 @@
   window.__lbSend = async function (national) {
     const my = ++gen;
     const alive = () => my === gen;
-    cap.extra = ""; cap.session = ""; cap.moduleText = ""; cap.k2 = ""; cap.xhdToken = "";
-    cap.captchaSuccess = null; cap.sms200 = false; cap.smsStatus = 0; cap.smsText = "";
-    try { const oldPb = document.getElementById("lbPasteBtn"); if (oldPb) oldPb.remove(); } catch {}
+    resetState();
+    closeCaptchaModal();
+    try { const oldPb = document.getElementById("lbPasteItem"); if (oldPb) oldPb.remove(); } catch {}
     startHide();
     try {
       national = String(national || "").replace(/\D/g, "").replace(/^213/, "").replace(/^0/, "");
@@ -828,34 +871,43 @@
       codeInput.dispatchEvent(new Event("input", { bubbles: true }));
       codeInput.dispatchEvent(new Event("change", { bubbles: true }));
       if (!alive()) throw new Error("stopped");
-      const confirm = await waitFor(() => {
-        const b = [...document.querySelectorAll("button")].find((x) => x.offsetParent !== null && /^confirm$/i.test((x.innerText || "").trim()));
-        return b && !b.disabled ? b : null;
-      }, 5000, 100);
-      if (!alive()) throw new Error("stopped");
-      if (confirm) confirm.click();
-      say("Confirming verification code.");
-      const reg = await waitFor(() => {
-        if (successSeen()) return "success";
-        const b = [...document.querySelectorAll("button")].find((x) => x.offsetParent !== null && /^register$/i.test((x.innerText || "").trim()));
-        return b && !b.disabled ? b : null;
-      }, 10000, 100);
-      if (!alive()) throw new Error("stopped");
-      if (reg === "success") {
+      const btnByText = (re) => [...document.querySelectorAll("button")].find((x) => x.offsetParent !== null && re.test((x.innerText || "").trim()) && !x.disabled);
+      const markDone = () => {
         say("Registration successful.");
         if (pb) { pb.dataset.busy = "1"; pb.disabled = true; pb.textContent = "Done"; }
         emit("registration_success", otp);
-        return;
+      };
+      const ready = await waitFor(() => {
+        if (successSeen()) return "success";
+        const c = btnByText(/^confirm$/i);
+        if (c) return { kind: "confirm", el: c };
+        const r = btnByText(/^register$/i);
+        if (r) return { kind: "register", el: r };
+        return null;
+      }, 10000, 100);
+      if (!alive()) throw new Error("stopped");
+      if (ready === "success") { markDone(); return; }
+      if (!ready) throw new Error("Submit button did not become clickable");
+      ready.el.click();
+      if (ready.kind === "confirm") {
+        say("Confirming verification code.");
+        const reg = await waitFor(() => {
+          if (successSeen()) return "success";
+          const r = btnByText(/^register$/i);
+          return r || null;
+        }, 12000, 100);
+        if (!alive()) throw new Error("stopped");
+        if (reg === "success") { markDone(); return; }
+        if (!reg) throw new Error("Register button did not become clickable");
+        reg.click();
+      } else {
+        say("Submitting registration.");
       }
-      if (!reg) throw new Error("Register button did not become clickable");
-      reg.click();
       say("Waiting for registration to complete.");
       const ok = await waitFor(() => successSeen(), 18000, 200);
       if (!alive()) return;
       if (ok) {
-        say("Registration successful.");
-        if (pb) { pb.dataset.busy = "1"; pb.disabled = true; pb.textContent = "Done"; }
-        emit("registration_success", otp);
+        markDone();
       } else {
         say("Registration was not completed.");
         resetPb();
