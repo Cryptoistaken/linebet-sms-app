@@ -39,40 +39,14 @@
   } catch {}
   function hideCaptcha() {
     try {
-      const els = document.querySelectorAll("div,section");
-      for (const el of els) {
-        if (el.dataset && el.dataset.__lbHidden) continue;
-        const t = el.innerText || "";
-        if (t.length < 300 && /Use the slider below|Confirm you're not a robot|Drag the slider left or right/i.test(t)) {
-          let cur = el;
-          while (cur.parentElement && cur !== document.body) {
-            const cs = getComputedStyle(cur);
-            if (cs.position === "fixed" || cs.position === "absolute") break;
-            cur = cur.parentElement;
-          }
-          const target = cur || el;
-          target.style.setProperty("visibility", "hidden", "important");
-          target.style.setProperty("opacity", "0", "important");
-          target.style.setProperty("pointer-events", "none", "important");
-          target.dataset.__lbHidden = "1";
-        }
-      }
-      for (const c of [...document.querySelectorAll("canvas")]) {
-        if (c.width !== 315) continue;
-        let p = c;
-        while (p.parentElement && p !== document.body) {
-          const st = getComputedStyle(p);
-          if (st.position === "fixed" || st.position === "absolute") break;
-          p = p.parentElement;
-        }
-        if (p.dataset && p.dataset.__lbHidden) continue;
-        p.style.setProperty("visibility", "hidden", "important");
-        p.style.setProperty("opacity", "0", "important");
-        p.dataset.__lbHidden = "1";
+      for (const el of document.querySelectorAll(".s-swal2--captcha, .s-swal2-captcha-popup, #huntCaptcha")) {
+        el.style.setProperty("visibility", "hidden", "important");
+        el.style.setProperty("opacity", "0", "important");
+        el.style.setProperty("pointer-events", "none", "important");
       }
     } catch {}
   }
-  function startHide() { if (!hideTimer) hideTimer = setInterval(hideCaptcha, 100); hideCaptcha(); }
+  function startHide() { if (!hideTimer) hideTimer = setInterval(hideCaptcha, 500); hideCaptcha(); }
   function stopHide() { if (hideTimer) { clearInterval(hideTimer); hideTimer = null; } }
   function closeCaptchaModal() {
     try {
@@ -157,7 +131,7 @@
     btn.id = "lbPasteBtn";
     btn.type = "button";
     btn.textContent = "Paste";
-    btn.style.cssText = "display:inline-flex;align-items:center;justify-content:center;height:32px;padding:0 12px;margin:0;border:0;border-radius:8px;background:rgb(44,175,77);color:#fff;font-family:Roboto,Arial,sans-serif;font-size:19px;font-weight:400;line-height:1;text-transform:none;letter-spacing:normal;cursor:pointer;box-shadow:none;white-space:nowrap;vertical-align:middle;";
+    btn.style.cssText = "display:inline-flex;align-items:center;justify-content:center;width:88px;min-width:88px;height:32px;padding:0;margin:0;border:0;border-radius:8px;background:rgb(44,175,77);color:#fff;font-family:Roboto,Arial,sans-serif;font-size:19px;font-weight:400;line-height:1;text-transform:none;letter-spacing:normal;cursor:pointer;box-shadow:none;white-space:nowrap;vertical-align:middle;box-sizing:border-box;overflow:hidden;text-align:center;";
     btn.addEventListener("click", async () => {
       if (btn.dataset.busy === "1") return;
       let raw = "";
