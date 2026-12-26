@@ -8,7 +8,7 @@
   const SITE_LOGOS = {"linebet.com": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAMAAACdt4HsAAAAkFBMVEUCcTYBcTb///8AbS9Lmm8AbzP5/PoAcTH3+fgAayoAaCQofkstgE662Mi31sU+lWjt9fHN3tQde0U2kmObxK4SeEDO49g7jV98s5WHs5i30MG91sh6pYjl8Opmm3kwiVleo30AZBkTg02szbpAh1uRvKOIu59UkmtvpYVrrIlSnHVcmXSdvqna5t5Mk2mqxbNU+PrzAAACiElEQVRYhe1Wi5KiMBAkxgBBVMDwUpGXIIvi/f/f3UDARYnKatXt1dZ2UVJgptM9zAxISEJwND8vnaW38baCH2Dh+xX8WvjXFiQyWD9qD0IwplTTYqoosYavg57sTLQ4jpVkFXksdQxVVSu20ogwiY1CAOoTkGTuyJMbpDZfdGMB7tmWru9RXyFe3UbXONlkaEGyjxlL5071KQsOMUFwxEMLZLZo/pSV5wQTnwwtdASqIt2zYFyywXoebhWoQgUV87fFbsfUNo0W+aKCzEIYakFZvKogR82T0zx5kIMnBEtO4KG6RLCy4U/hgEcnsSNQkD3T94wLyPprxilI/bpIAv4wmEUEpfyYoA8npJKgGx9b6MMwCyQo5fEKgGInrMT5SAW1C11QB/qFoK9g2kYw76Ncum7eMkA3DZP4iMDTKIVSxDHj17nAgi600BG0U4J+8GsmSuJDBXy+YcoXTTIkDSw8zIEHM5Ui283ajvYE3dizAHvxOYw7Alb4pz/rTTcf5cPnaB4o0ADUDpdRkaUH2hIYgdGfrYvZfQVynm6qAGBAyFab3iuku3VwBTGBnCHRPBhNEBQaETWTmKDs72wYQVBlCb16tz1RUDZhVWWa5vrkRctEo/VoElrY3DiF7XbUXWd+EZ1DS6kfTgNkhWdXElhweIaDypmn6enkb3eHGSFtFLybNZS4xyKDcjCrXGDB8ljmbyHqvNctG1HePRgi4eVcemwNLqquHOpeuFEAL0cbkSaGNHUInwNKsozy1GyLog9BM6FmcDeRMYideukmkAGCOrhWcCGAW7blwodEO3zrPN6D0AKywzIClOX0OUI0aCZUt/toCOrg1bP0Nn6Agl8L/4OFb1fwF/TfNLfZp+wZAAAAAElFTkSuQmCC", "melbet.com": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAMAAACdt4HsAAAAP1BMVEVHcEz/wgT/wQH/wQD/wQL/wQH/wQD/yjr/yzv/yCr/wQD//fb/++7/wQD/////0lT/8sn/+eT/4Ir/yi//6rAbNYjaAAAADXRSTlMAieUiyVutCTkV9LlvgYaHugAAAghJREFUWIWlV9sChBAQjUK1WyT//63rlo1MofPKGXM5g+m6PPqRoAEvFnhAZJyAjVlMhOJ5iTBjSkptjDQhH8BofEO3ftAnEz2C2Q6ov+MT/MTXgRCY/3i8dwJyfyjjL8uQDWMq5uctTAXh/4EvmphoDX9Xn9RChf+aL9b105R/B7mtGt+o/hV0LlaHkyj74gRyd7rFKQ3ZALhSkids8aevggdBjdnD/L5tExrqTHV03VqHGvIVTBgRNrmbLd6FMd+/u4JMCOm3eBfAEu5x0O5scU4MKtAwl1LpJJhUmKzu0dqHVWogsb1ZLVQ1QcI3gq7p4gjSiolBNSjjGz23pYAf1fnW9aHHrkJZvw055CeFSQrdJGoTadXt2VpbJ1XxZejyMtoP3SkpOd8tOJexupW2jzsgyptOOjrCSRowcFQJxHY0FGRAmxAwW/0bCjaQ3kCBHfXjDCQx5EInTneip2Yqg0seBFcCU4vr2tDejA60SconoBf3iQWpeFRywH3HWi8Ui4FVvqspEPguFcJcqm9iMBG8igFVPu4pcN/wPbk60O4CDp+9RjX+/7ysqaNcCdqDwNFvtSGI5NNeXYn0y84qLSDWpahKJL3Q66LIjxzlUWT897Uoqubd0FQy9eTnnWInZgK5f2BCNybw/dQYTACBlNEN2Bgm9+C6Hr6fnE9sEORH+Pl2/P8ByiemIVEMJLgAAAAASUVORK5CYII=", "1xbet.com": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAMAAACdt4HsAAAALVBMVEVHcEwnaqUnaqUnaqUnaqUnaqUnaqX///8RY6LY4+2uxdtFfbGGqMns8vdkkbzqoW98AAAABnRSTlMA8F3WqyYJDynuAAACBUlEQVRYhcVX25aDIAysophw8f8/d0EKSRB7qtk9m6cWmGFyEcjrxWxd53lZFmOmZFZYHjEmTc7z+rqweTEd6sLMMo/g34GroJ5iNXfgh4z1+fZnEU/wnGF9hE8M1Yvb/lczbwee4q0tTjx0INukFFAkLBqCRRPCbKmcnuawWMqkKgQ5CGoCVQxzFH+dAM42miKCLosQ8LAdmwX/Xh5ozNX1piOAsBWzbiNzYioZeiIQZQAVhmAjY0A2dRA2FyZBQIsc8A236CWeTBJgWxPAAv1DgQ9wRUCImH30zOMrfCJoPz3hcwjIIQeCWuCtbQSeB82VVbH8ZtS4d/hGADvDb7ttiQuwEzXaHs8UcIKaZpR416N7Aox1oyorQPiMFwRYU++o/Hk1hJN+SYAtWW2lwDdhFwQpQLGmqg7yD0IoGxBYDzWTCGM8Yx4RkN6yEU9/c+IsgRG0DUuxDPB16ooAmVAQlfkhjozAs0W8fATTKY5EwEPACxulLycF7XMGCgFPv+s+k64c+XlQNxLlc0gW6dxhTNC8xsHpI87HK4IWAsLHN15WdHek1WO97cvCT2pZUmQ90r0AeDJ+evnd1eHIJRi62q6vtH6aD//B5Xqb4P9fKOpH1v1OgVvuGtQPTfVTV/3Y1j/31Q2HvuVRN136tk/feOpb34Piy+Z7GjffhyPftf9C/A8PbF+j27oAqQAAAABJRU5ErkJggg=="};
   const SITE_NAMES = { "linebet.com": "LineBet", "melbet.com": "Melbet", "1xbet.com": "1xBet" };
 
-  const LANGS = [["en", "English"], ["hi", "हिन्दी"], ["fr", "Français"], ["ru", "Русский"]];
+  const LANGS = [["en", "English"], ["hi", "Hindi"], ["fr", "French"], ["ru", "Russian"]];
   const LANG_TZ = { en: "Europe/London", hi: "Asia/Kolkata", fr: "Europe/Paris", ru: "Europe/Moscow" };
   let S = { site: "linebet.com", lang: "en", tz: "auto" };
   try {
@@ -302,6 +302,32 @@
       }
     }
     return codeInput || null;
+  }
+  function visibleEnabled(el) {
+    return !!el && el.offsetParent !== null && !el.disabled;
+  }
+  function findSendButton() {
+    const sel = 'button[class*="registration-field-phone-mega-confirmation__submit"], button[class*="registration-field-phone-mega-confirmation-submit"], button[class*="registration-field-phone-mega__send"], button[class*="phone-mega-actions__send"]';
+    let list = [...document.querySelectorAll(sel)].filter((b) => b.offsetParent !== null);
+    let target = list.find((b) => !b.disabled);
+    if (target) return target;
+    if (list.length) return list[0];
+    const re = /send\s*via\s*sms|envoyer.*sms|отправить.*(смс|sms)|sms.*(भेज|भेजें)|एसएमएस/i;
+    return [...document.querySelectorAll("button")].find((b) => b.offsetParent !== null && re.test((b.innerText || "").trim())) || null;
+  }
+  function findConfirmButton() {
+    const direct = [...document.querySelectorAll('button.registration-field-phone-confirmation__button, button[class*="registration-field-phone-confirmation__button"]')].find(visibleEnabled);
+    if (direct) return direct;
+    const re = /^(confirm|confirmer|подтвердить|पुष्टि(\s*करें)?)$/i;
+    return [...document.querySelectorAll("button")].find((b) => visibleEnabled(b) && re.test((b.innerText || "").trim())) || null;
+  }
+  function findRegisterButton() {
+    const direct = [...document.querySelectorAll('button.registration-field-submit__button, button[class*="registration-field-submit__button"]')].find(visibleEnabled);
+    if (direct) return direct;
+    const accent = [...document.querySelectorAll("button.ui-button--theme-accent.ui-button--block, button.ui-button--theme-accent.ui-button--size-m")].find(visibleEnabled);
+    if (accent) return accent;
+    const re = /^(register|s['’]?inscrire|зарегистрироваться|पंजीकरण|रजिस्टर(\s*करें)?)$/i;
+    return [...document.querySelectorAll("button")].find((b) => visibleEnabled(b) && re.test((b.innerText || "").trim())) || null;
   }
   function ensurePasteButton() {
     if (!cap.sms200) return false;
@@ -1003,12 +1029,12 @@
       input.dispatchEvent(new Event("input", { bubbles: true }));
       input.dispatchEvent(new Event("change", { bubbles: true }));
       const btn = await waitFor(() => {
-        const b = [...document.querySelectorAll("button")].find((x) => /send via sms/i.test(x.innerText || ""));
+        const b = findSendButton();
         return b && !b.disabled ? b : null;
-      }, 4500, 100);
+      }, 6000, 100);
       if (!btn) {
-        const any = [...document.querySelectorAll("button")].find((b) => /send via sms/i.test(b.innerText || ""));
-        throw new Error(any ? "Send via SMS button is disabled" : "Send via SMS button not found");
+        const any = findSendButton();
+        throw new Error(any ? "Send SMS button is disabled" : "Send SMS button not found");
       }
       if (!alive()) throw new Error("stopped");
       btn.click();
@@ -1049,7 +1075,6 @@
       codeInput.dispatchEvent(new Event("input", { bubbles: true }));
       codeInput.dispatchEvent(new Event("change", { bubbles: true }));
       if (!alive()) throw new Error("stopped");
-      const btnByText = (re) => [...document.querySelectorAll("button")].find((x) => x.offsetParent !== null && re.test((x.innerText || "").trim()) && !x.disabled);
       const markDone = () => {
         say("Registration successful.");
         if (pb) { pb.dataset.busy = "1"; pb.disabled = true; pb.textContent = "Done"; }
@@ -1057,9 +1082,9 @@
       };
       const ready = await waitFor(() => {
         if (successSeen()) return "success";
-        const c = btnByText(/^confirm$/i);
+        const c = findConfirmButton();
         if (c) return { kind: "confirm", el: c };
-        const r = btnByText(/^register$/i);
+        const r = findRegisterButton();
         if (r) return { kind: "register", el: r };
         return null;
       }, 10000, 100);
@@ -1071,7 +1096,7 @@
         say("Confirming verification code.");
         const reg = await waitFor(() => {
           if (successSeen()) return "success";
-          const r = btnByText(/^register$/i);
+          const r = findRegisterButton();
           return r || null;
         }, 12000, 100);
         if (!alive()) throw new Error("stopped");
