@@ -242,7 +242,6 @@ public class MainActivity extends Activity {
         web.loadUrl(buildUrl());
         status.setText("Ready. Enter numbers with +code and press Register.");
     }
-    }
 
     private void setRunning(boolean running) {
         processing = running;
