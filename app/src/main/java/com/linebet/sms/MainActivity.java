@@ -160,6 +160,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        WebView.setWebContentsDebuggingEnabled(true);
         setContentView(R.layout.activity_main);
 
         phone = findViewById(R.id.phone);
