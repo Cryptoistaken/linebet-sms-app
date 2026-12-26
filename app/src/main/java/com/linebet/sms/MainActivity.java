@@ -59,6 +59,7 @@ public class MainActivity extends Activity {
     private ScriptHandler docScript = null;
     private String pendingNumber = null;
     private int pageGen = 0;
+    private int lastHandledPageGen = -1;
     private int clearSeq = 0;
     private int wipeSeq = -1;
     private Runnable wipeProceed = null;
@@ -215,9 +216,11 @@ public class MainActivity extends Activity {
                 if (url == null || !url.startsWith("http")) return;
                 if (smsSent) return;
                 if (url.matches("(?s).*[?&]type=success.*")) return;
+                if (lastHandledPageGen == pageGen) return;
                 String n = pendingNumber != null ? pendingNumber : currentNumber;
                 if (n == null || n.isEmpty()) return;
                 final int gen = pageGen;
+                lastHandledPageGen = pageGen;
                 pendingNumber = null;
                 status.setText("Preparing registration page.");
                 web.evaluateJavascript("typeof window.__lbSend === 'function'", res -> {
