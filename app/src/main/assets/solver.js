@@ -1,14 +1,8 @@
-
 (() => {
   if (window.top !== window.self) return;
   if (window.__kiloUiInstalled) return;
   window.__kiloUiInstalled = true;
 
-  const SITES = ["linebet.com", "melbet.com", "1xbet.com"];
-  const SITE_LOGOS = {"linebet.com": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAMAAACdt4HsAAAAkFBMVEUCcTYBcTb///8AbS9Lmm8AbzP5/PoAcTH3+fgAayoAaCQofkstgE662Mi31sU+lWjt9fHN3tQde0U2kmObxK4SeEDO49g7jV98s5WHs5i30MG91sh6pYjl8Opmm3kwiVleo30AZBkTg02szbpAh1uRvKOIu59UkmtvpYVrrIlSnHVcmXSdvqna5t5Mk2mqxbNU+PrzAAACiElEQVRYhe1Wi5KiMBAkxgBBVMDwUpGXIIvi/f/f3UDARYnKatXt1dZ2UVJgptM9zAxISEJwND8vnaW38baCH2Dh+xX8WvjXFiQyWD9qD0IwplTTYqoosYavg57sTLQ4jpVkFXksdQxVVSu20ogwiY1CAOoTkGTuyJMbpDZfdGMB7tmWru9RXyFe3UbXONlkaEGyjxlL5071KQsOMUFwxEMLZLZo/pSV5wQTnwwtdASqIt2zYFyywXoebhWoQgUV87fFbsfUNo0W+aKCzEIYakFZvKogR82T0zx5kIMnBEtO4KG6RLCy4U/hgEcnsSNQkD3T94wLyPprxilI/bpIAv4wmEUEpfyYoA8npJKgGx9b6MMwCyQo5fEKgGInrMT5SAW1C11QB/qFoK9g2kYw76Ncum7eMkA3DZP4iMDTKIVSxDHj17nAgi600BG0U4J+8GsmSuJDBXy+YcoXTTIkDSw8zIEHM5Ui283ajvYE3dizAHvxOYw7Alb4pz/rTTcf5cPnaB4o0ADUDpdRkaUH2hIYgdGfrYvZfQVynm6qAGBAyFab3iuku3VwBTGBnCHRPBhNEBQaETWTmKDs72wYQVBlCb16tz1RUDZhVWWa5vrkRctEo/VoElrY3DiF7XbUXWd+EZ1DS6kfTgNkhWdXElhweIaDypmn6enkb3eHGSFtFLybNZS4xyKDcjCrXGDB8ljmbyHqvNctG1HePRgi4eVcemwNLqquHOpeuFEAL0cbkSaGNHUInwNKsozy1GyLog9BM6FmcDeRMYideukmkAGCOrhWcCGAW7blwodEO3zrPN6D0AKywzIClOX0OUI0aCZUt/toCOrg1bP0Nn6Agl8L/4OFb1fwF/TfNLfZp+wZAAAAAElFTkSuQmCC", "melbet.com": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAMAAACdt4HsAAAAP1BMVEVHcEz/wgT/wQH/wQD/wQL/wQH/wQD/yjr/yzv/yCr/wQD//fb/++7/wQD/////0lT/8sn/+eT/4Ir/yi//6rAbNYjaAAAADXRSTlMAieUiyVutCTkV9LlvgYaHugAAAghJREFUWIWlV9sChBAQjUK1WyT//63rlo1MofPKGXM5g+m6PPqRoAEvFnhAZJyAjVlMhOJ5iTBjSkptjDQhH8BofEO3ftAnEz2C2Q6ov+MT/MTXgRCY/3i8dwJyfyjjL8uQDWMq5uctTAXh/4EvmphoDX9Xn9RChf+aL9b105R/B7mtGt+o/hV0LlaHkyj74gRyd7rFKQ3ZALhSkids8aevggdBjdnD/L5tExrqTHV03VqHGvIVTBgRNrmbLd6FMd+/u4JMCOm3eBfAEu5x0O5scU4MKtAwl1LpJJhUmKzu0dqHVWogsb1ZLVQ1QcI3gq7p4gjSiolBNSjjGz23pYAf1fnW9aHHrkJZvw055CeFSQrdJGoTadXt2VpbJ1XxZejyMtoP3SkpOd8tOJexupW2jzsgyptOOjrCSRowcFQJxHY0FGRAmxAwW/0bCjaQ3kCBHfXjDCQx5EInTneip2Yqg0seBFcCU4vr2tDejA60SconoBf3iQWpeFRywH3HWi8Ui4FVvqspEPguFcJcqm9iMBG8igFVPu4pcN/wPbk60O4CDp+9RjX+/7ysqaNcCdqDwNFvtSGI5NNeXYn0y84qLSDWpahKJL3Q66LIjxzlUWT897Uoqubd0FQy9eTnnWInZgK5f2BCNybw/dQYTACBlNEN2Bgm9+C6Hr6fnE9sEORH+Pl2/P8ByiemIVEMJLgAAAAASUVORK5CYII=", "1xbet.com": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAMAAACdt4HsAAAALVBMVEVHcEwnaqUnaqUnaqUnaqUnaqUnaqX///8RY6LY4+2uxdtFfbGGqMns8vdkkbzqoW98AAAABnRSTlMA8F3WqyYJDynuAAACBUlEQVRYhcVX25aDIAysophw8f8/d0EKSRB7qtk9m6cWmGFyEcjrxWxd53lZFmOmZFZYHjEmTc7z+rqweTEd6sLMMo/g34GroJ5iNXfgh4z1+fZnEU/wnGF9hE8M1Yvb/lczbwee4q0tTjx0INukFFAkLBqCRRPCbKmcnuawWMqkKgQ5CGoCVQxzFH+dAM42miKCLosQ8LAdmwX/Xh5ozNX1piOAsBWzbiNzYioZeiIQZQAVhmAjY0A2dRA2FyZBQIsc8A236CWeTBJgWxPAAv1DgQ9wRUCImH30zOMrfCJoPz3hcwjIIQeCWuCtbQSeB82VVbH8ZtS4d/hGADvDb7ttiQuwEzXaHs8UcIKaZpR416N7Aox1oyorQPiMFwRYU++o/Hk1hJN+SYAtWW2lwDdhFwQpQLGmqg7yD0IoGxBYDzWTCGM8Yx4RkN6yEU9/c+IsgRG0DUuxDPB16ooAmVAQlfkhjozAs0W8fATTKY5EwEPACxulLycF7XMGCgFPv+s+k64c+XlQNxLlc0gW6dxhTNC8xsHpI87HK4IWAsLHN15WdHek1WO97cvCT2pZUmQ90r0AeDJ+evnd1eHIJRi62q6vtH6aD//B5Xqb4P9fKOpH1v1OgVvuGtQPTfVTV/3Y1j/31Q2HvuVRN136tk/feOpb34Piy+Z7GjffhyPftf9C/A8PbF+j27oAqQAAAABJRU5ErkJggg=="};
-  const SITE_NAMES = { "linebet.com": "LineBet", "melbet.com": "Melbet", "1xbet.com": "1xBet" };
-
-  const LANGS = [["en", "English"], ["hi", "Hindi"], ["fr", "French"], ["ru", "Russian"]];
   const LANG_TZ = { en: "Europe/London", hi: "Asia/Kolkata", fr: "Europe/Paris", ru: "Europe/Moscow" };
   let S = { site: "linebet.com", lang: "en", tz: "auto" };
   try {
@@ -17,10 +11,15 @@
       if (raw) Object.assign(S, JSON.parse(raw));
     }
   } catch {}
-  if (!SITES.includes(S.site)) S.site = "linebet.com";
-  if (!LANGS.some((x) => x[0] === S.lang)) S.lang = "en";
-  let activeTz = LANG_TZ[S.lang] || "Europe/London";
-  S.tz = activeTz;
+  const activeTz = LANG_TZ[S.lang] || "Europe/London";
+
+  let id = {};
+  try {
+    if (window.Android && Android.getIdentity) id = JSON.parse(Android.getIdentity() || "{}") || {};
+  } catch {}
+  try { if (id.platform) Object.defineProperty(Navigator.prototype, "platform", { get: () => String(id.platform), configurable: true }); } catch {}
+  try { if (id.hardwareConcurrency) Object.defineProperty(Navigator.prototype, "hardwareConcurrency", { get: () => Number(id.hardwareConcurrency), configurable: true }); } catch {}
+  try { if (id.deviceMemory) Object.defineProperty(Navigator.prototype, "deviceMemory", { get: () => Number(id.deviceMemory), configurable: true }); } catch {}
 
   const OrigDTF = Intl.DateTimeFormat;
   function tzOffsetMinutes(date, tz) {
@@ -49,134 +48,6 @@
     Object.setPrototypeOf(WrappedDTF, OrigDTF);
     Intl.DateTimeFormat = WrappedDTF;
   } catch {}
-
-  function saveSettings() {
-    try { if (window.Android && Android.saveSettings) Android.saveSettings(S.site, S.lang, S.tz); } catch {}
-  }
-  function goRegistration() {
-    try { location.href = "https://" + S.site + "/" + S.lang + "/registration"; } catch {}
-  }
-  function injectTopBar() {
-    if (document.getElementById("kiloBar")) return true;
-    if (!document.body) return false;
-    const DROPDOWNS = [];
-    const closeAll = () => { for (const d of DROPDOWNS) d.menu.style.display = "none"; };
-    const makeDropdown = (opts) => {
-      const wrap = document.createElement("div");
-      wrap.style.cssText = "position:relative;flex:" + (opts.flex || "1 1 0") + ";min-width:0;";
-      const btn = document.createElement("button");
-      btn.type = "button";
-      btn.id = opts.id;
-      btn.title = opts.title;
-      btn.style.cssText = "display:flex;align-items:center;gap:5px;width:100%;height:30px;padding:0 6px;border:1px solid #bbbbbb;border-radius:6px;background:#ffffff;color:#000000;font-family:Roboto,Arial,sans-serif;font-size:12px;cursor:pointer;box-sizing:border-box;";
-      let logoEl = null;
-      if (opts.logo) {
-        logoEl = document.createElement("img");
-        logoEl.alt = "";
-        logoEl.src = opts.logo;
-        logoEl.style.cssText = "width:16px;height:16px;object-fit:contain;flex:0 0 auto;border-radius:3px;display:block;";
-        btn.appendChild(logoEl);
-      }
-      const labelEl = document.createElement("span");
-      labelEl.textContent = opts.label;
-      labelEl.style.cssText = "overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1 1 auto;text-align:left;";
-      btn.appendChild(labelEl);
-      const caret = document.createElement("span");
-      caret.textContent = "▾";
-      caret.style.cssText = "flex:0 0 auto;font-size:10px;color:#666666;";
-      btn.appendChild(caret);
-      const menu = document.createElement("div");
-      menu.id = opts.id + "Menu";
-      menu.style.cssText = "display:none;position:absolute;" + (opts.alignRight ? "right:0;" : "left:0;") + "top:34px;min-width:" + (opts.menuWidth || 150) + "px;width:max-content;max-width:92vw;background:#ffffff;border:1px solid #cccccc;border-radius:8px;box-shadow:0 4px 14px rgba(0,0,0,0.18);z-index:2147483647;overflow:hidden;";
-      const api = { wrap, btn, menu, labelEl, logoEl };
-      for (const it of opts.items) {
-        const item = document.createElement("button");
-        item.type = "button";
-        item.dataset.value = it.value;
-        if (opts.dataAttr) item.dataset[opts.dataAttr] = it.value;
-        item.style.cssText = "display:flex;align-items:center;gap:8px;width:100%;padding:8px 10px;border:0;background:#ffffff;color:#000000;font-family:Roboto,Arial,sans-serif;font-size:13px;text-align:left;cursor:pointer;white-space:nowrap;";
-        if (it.logo) {
-          const im = document.createElement("img");
-          im.alt = "";
-          im.src = it.logo;
-          im.style.cssText = "width:20px;height:20px;object-fit:contain;flex:0 0 auto;border-radius:4px;display:block;";
-          item.appendChild(im);
-        }
-        const tx = document.createElement("span");
-        tx.textContent = it.label;
-        item.appendChild(tx);
-        const paint = () => {
-          for (const b of menu.querySelectorAll("button")) b.style.background = b === item ? "#f1f1f1" : "#ffffff";
-        };
-        item.addEventListener("click", (ev) => {
-          ev.stopPropagation();
-          labelEl.textContent = it.label;
-          if (logoEl && opts.onLogo) logoEl.src = opts.onLogo(it.value);
-          closeAll();
-          paint();
-          opts.onSelect(it.value);
-        });
-        menu.appendChild(item);
-      }
-      btn.addEventListener("click", (ev) => {
-        ev.stopPropagation();
-        const open = menu.style.display === "block";
-        closeAll();
-        menu.style.display = open ? "none" : "block";
-      });
-      wrap.appendChild(btn);
-      wrap.appendChild(menu);
-      DROPDOWNS.push(api);
-      return api;
-    };
-
-    const bar = document.createElement("div");
-    bar.id = "kiloBar";
-    bar.style.cssText = "position:fixed;top:0;left:0;right:0;height:39px;z-index:2147483646;display:flex;gap:4px;align-items:center;width:100%;box-sizing:border-box;padding:4px 6px;background:#ffffff;border-bottom:1px solid #d9d9d9;font-family:Roboto,Arial,sans-serif;";
-
-    const siteDd = makeDropdown({
-      id: "kiloSite", title: "Site", flex: "1 1 0", menuWidth: "150px", dataAttr: "site",
-      logo: SITE_LOGOS[S.site], label: SITE_NAMES[S.site] || S.site,
-      items: SITES.map((site) => ({ value: site, label: SITE_NAMES[site] || site, logo: SITE_LOGOS[site] })),
-      onLogo: (site) => SITE_LOGOS[site],
-      onSelect: (site) => {
-        const old = S.site + "|" + S.lang;
-        S.site = site;
-        saveSettings();
-        if (old !== S.site + "|" + S.lang) goRegistration();
-      }
-    });
-    const langDd = makeDropdown({
-      id: "kiloLang", title: "Language", flex: "1 1 0", menuWidth: "170px",
-      label: (LANGS.find((x) => x[0] === S.lang) || ["en", "English"])[1],
-      items: LANGS.map(([code, name]) => ({ value: code, label: name })),
-      onSelect: (code) => {
-        if (code === S.lang) return;
-        S.lang = code;
-        activeTz = LANG_TZ[S.lang] || "Europe/London";
-        S.tz = activeTz;
-        saveSettings();
-        goRegistration();
-      }
-    });
-    document.addEventListener("click", closeAll);
-
-    bar.appendChild(siteDd.wrap);
-    bar.appendChild(langDd.wrap);
-
-    if (!document.getElementById("kiloBarSpacer")) {
-      const spacer = document.createElement("div");
-      spacer.id = "kiloBarSpacer";
-      spacer.style.cssText = "height:39px;width:100%;flex:0 0 auto;pointer-events:none;";
-      document.body.insertBefore(spacer, document.body.firstChild);
-    }
-    document.body.insertBefore(bar, document.body.firstChild);
-    return true;
-  }
-
-  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", () => injectTopBar(), { once: true });
-  else injectTopBar();
-  setTimeout(injectTopBar, 600);
 })();
 
 (() => {
@@ -995,6 +866,33 @@
     return { cc: best.code, national: full.slice(best.code.length), name: best.name };
   }
 
+  async function ensurePhoneTab(alive) {
+    const hasPhone = () => document.querySelector('input[type="tel"], .ui-field-phone-default-code, .ui-field-phone-mega');
+    if (hasPhone()) return;
+    const candidates = [];
+    for (const el of document.querySelectorAll('svg[data-ico*="phone" i], [data-ico*="phone" i]')) {
+      const c = el.closest("label,button,[role=tab],.ui-tabs-tab,.ui-tabs__tab,li");
+      if (c && c.offsetParent !== null) candidates.push(c);
+    }
+    const re = /^(by phone|by mobile|phone|par t[ée]l[ée]phone|по телефону|телефон|फ़ोन|फोन|telefonla|per telefon|por tel[ée]fono|telefon ile)$/i;
+    for (const el of document.querySelectorAll("label,button,[role=tab],.ui-tabs-tab,.ui-tabs__tab,p,span")) {
+      const tx = (el.innerText || "").trim();
+      if (!tx || tx.length > 40 || !re.test(tx)) continue;
+      const c = el.closest("label,button,[role=tab],.ui-tabs-tab,.ui-tabs__tab") || el;
+      if (c.offsetParent !== null) candidates.push(c);
+    }
+    const seen = new Set();
+    for (const c of candidates) {
+      if (seen.has(c)) continue;
+      seen.add(c);
+      try { c.click(); } catch {}
+      if (await waitFor(hasPhone, 2000, 120)) return;
+      if (!alive()) throw new Error("stopped");
+    }
+    if (await waitFor(hasPhone, 2000, 150)) return;
+    throw new Error("phone registration is not available on this site");
+  }
+
   window.__lbSend = async function (rawNumber) {
     const my = ++gen;
     const alive = () => my === gen;
@@ -1004,11 +902,26 @@
     startHide();
     try {
       const rawStr = String(rawNumber || "").trim();
-      if (!/^\+\d{8,15}$/.test(rawStr)) throw new Error("enter a valid phone number with country code");
-      const full = rawStr.slice(1);
+      let full = "", national = "", hasPlus = false;
+      if (/^\+\d{8,15}$/.test(rawStr)) { hasPlus = true; full = rawStr.slice(1); }
+      else if (/^\d{8,15}$/.test(rawStr)) { full = rawStr; }
+      else throw new Error("enter a valid phone number");
       say("Loading registration page.");
-      const picked = await pickCountry(full, alive);
-      const national = picked.national;
+      await waitFor(() => document.querySelector('input[type="tel"], .ui-field-phone-default-code, .ui-tabs-tab, .ui-tabs__tab'), 7000, 150);
+      await ensurePhoneTab(alive);
+      if (!alive()) throw new Error("stopped");
+      if (hasPlus) {
+        const picked = await pickCountry(full, alive);
+        national = picked.national;
+      } else {
+        const curCC = (document.querySelector(".ui-field-phone-default-code__caption")?.innerText || "").replace(/\D/g, "");
+        if (curCC && full.startsWith(curCC) && full.length > curCC.length + 4) national = full.slice(curCC.length);
+        else national = full;
+        national = national.replace(/^0+/, "");
+        if (!/^\d{6,12}$/.test(national)) throw new Error("enter a valid phone number");
+        const box = await waitFor(() => document.querySelector(".ui-field-phone-default-code"), 5000, 150);
+        if (!box) throw new Error("country selector not found");
+      }
       for (let i = 0; i < 30; i++) {
         hookHunt();
         if (window.huntCaptcha && window.huntCaptcha.__lbHooked) break;

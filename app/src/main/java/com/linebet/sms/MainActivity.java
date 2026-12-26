@@ -10,7 +10,9 @@ import android.graphics.Bitmap;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.view.Gravity;
 import android.view.View;
+import android.view.ViewGroup;
 import android.webkit.CookieManager;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebSettings;
@@ -18,8 +20,13 @@ import android.webkit.WebStorage;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.webkit.WebViewDatabase;
+import android.widget.AdapterView;
+import android.widget.ArrayAdapter;
 import android.widget.Button;
 import android.widget.EditText;
+import android.widget.ImageView;
+import android.widget.LinearLayout;
+import android.widget.Spinner;
 import android.widget.TextView;
 
 import androidx.webkit.ScriptHandler;
@@ -43,12 +50,41 @@ public class MainActivity extends Activity {
             "https://cdn.jsdelivr.net/gh/Cryptoistaken/linebet-sms-app@main/app/src/main/assets/solver.js"
     };
     private static final String[] ALLOWED_SITES = {"linebet.com", "melbet.com", "1xbet.com"};
+    private static final String[] SITE_NAMES = {"LineBet", "Melbet", "1xBet"};
+    private static final int[] SITE_LOGOS = {R.drawable.logo_linebet, R.drawable.logo_melbet, R.drawable.logo_1xbet};
+    private static final String[] LANG_CODES = {"en", "hi", "fr", "ru"};
+    private static final String[] LANG_NAMES = {"English", "Hindi", "French", "Russian"};
+    private static final String[] LANG_TZS = {"Europe/London", "Asia/Kolkata", "Europe/Paris", "Europe/Moscow"};
+    private static final String[][] DEVICE_POOL = {
+            {"Pixel 8", "14", "AP2A.240805.005"},
+            {"Pixel 7a", "14", "AP2A.240605.024"},
+            {"SM-S911B", "14", "UP1A.231005.007"},
+            {"SM-S918B", "14", "UP1A.231005.007"},
+            {"SM-A546E", "13", "TP1A.220624.014"},
+            {"23021RAAEG", "14", "UKQ1.230917.001"},
+            {"23117RA68G", "14", "UKQ1.230917.001"},
+            {"CPH2449", "14", "UKQ1.230924.001"},
+            {"RMX3771", "14", "UKQ1.230924.001"},
+            {"moto g84 5G", "14", "U1TJ34.47-15"},
+            {"OnePlus 11", "14", "UKQ1.230924.001"},
+            {"V2307", "14", "UP1A.231005.007"},
+            {"SM-G991B", "13", "TP1A.220624.014"},
+            {"Pixel 9", "15", "AP3A.241105.008"}
+    };
     private static String cachedIpTz = "";
     private static long cachedIpTzAt = 0;
 
     private volatile String site = "linebet.com";
     private volatile String lang = "en";
     private volatile String tz = "auto";
+    private volatile String idUa = "";
+    private volatile String idPlatform = "Linux armv8l";
+    private volatile String idHw = "8";
+    private volatile String idMem = "4";
+
+    private Spinner siteSpinner;
+    private Spinner langSpinner;
+    private boolean selectorInit = true;
 
     private WebView web;
     private EditText phone;
@@ -109,6 +145,11 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public String getSettings() {
             return "{\"site\":\"" + site + "\",\"lang\":\"" + lang + "\",\"tz\":\"" + tz + "\"}";
+        }
+
+        @JavascriptInterface
+        public String getIdentity() {
+            return "{\"platform\":\"" + idPlatform + "\",\"hardwareConcurrency\":" + idHw + ",\"deviceMemory\":" + idMem + "}";
         }
 
         @JavascriptInterface
@@ -182,7 +223,8 @@ public class MainActivity extends Activity {
         solverJs = assetSolver;
         String cachedSolver = prefs.getString("solver_js", "");
         if (cachedSolver != null && cachedSolver.length() > 200 && cachedSolver.contains("__lbSend")
-                && cachedSolver.contains("kiloBar") && cachedSolver.contains("kiloSite")) {
+                && cachedSolver.contains("pickCountry") && cachedSolver.contains("ensurePhoneTab")
+                && !cachedSolver.contains("kiloBar")) {
             solverJs = cachedSolver;
         } else {
             solverJs = assetSolver;
@@ -196,8 +238,9 @@ public class MainActivity extends Activity {
         s.setDatabaseEnabled(true);
         s.setJavaScriptCanOpenWindowsAutomatically(true);
         s.setMediaPlaybackRequiresUserGesture(false);
-        s.setUserAgentString("Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/138.0.0.0 Mobile Safari/537.36");
         web.setBackgroundColor(0xFFFFFFFF);
+        rotateIdentity();
+        setupSelectors();
 
         CookieManager cm = CookieManager.getInstance();
         cm.setAcceptCookie(true);
@@ -242,14 +285,130 @@ public class MainActivity extends Activity {
         View clear = findViewById(R.id.clear);
         clear.setOnClickListener(v -> onClearPressed());
 
-        registerDocStart();
-        web.loadUrl(buildUrl());
-        status.setText("Ready. Enter numbers with +code and press Register.");
+        web.loadUrl("about:blank");
+        status.setText("Ready. Enter numbers and press Register.");
+    }
+
+    private int dp(int v) {
+        return Math.round(v * getResources().getDisplayMetrics().density);
+    }
+
+    private View makeSelectorView(String label, int logoRes, boolean caret) {
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setPadding(dp(8), dp(4), dp(8), dp(4));
+        if (logoRes != 0) {
+            ImageView iv = new ImageView(this);
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(20), dp(20));
+            lp.setMargins(0, 0, dp(7), 0);
+            iv.setLayoutParams(lp);
+            iv.setScaleType(ImageView.ScaleType.FIT_CENTER);
+            iv.setImageResource(logoRes);
+            row.addView(iv);
+        }
+        TextView tv = new TextView(this);
+        LinearLayout.LayoutParams tp = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
+        tv.setLayoutParams(tp);
+        tv.setText(label);
+        tv.setTextColor(0xFF000000);
+        tv.setTextSize(14);
+        tv.setSingleLine(true);
+        tv.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        row.addView(tv);
+        if (caret) {
+            TextView c = new TextView(this);
+            c.setText("▾");
+            c.setTextColor(0xFF666666);
+            c.setTextSize(10);
+            LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+            cp.setMargins(dp(4), 0, 0, 0);
+            c.setLayoutParams(cp);
+            row.addView(c);
+        }
+        return row;
+    }
+
+    private void setupSelectors() {
+        siteSpinner = findViewById(R.id.siteSpinner);
+        langSpinner = findViewById(R.id.langSpinner);
+        ArrayAdapter<String> siteAdapter = new ArrayAdapter<String>(this, 0, SITE_NAMES) {
+            @Override
+            public View getView(int position, View convertView, ViewGroup parent) {
+                return makeSelectorView(SITE_NAMES[position], SITE_LOGOS[position], true);
+            }
+            @Override
+            public View getDropDownView(int position, View convertView, ViewGroup parent) {
+                return makeSelectorView(SITE_NAMES[position], SITE_LOGOS[position], false);
+            }
+        };
+        ArrayAdapter<String> langAdapter = new ArrayAdapter<String>(this, 0, LANG_NAMES) {
+            @Override
+            public View getView(int position, View convertView, ViewGroup parent) {
+                return makeSelectorView(LANG_NAMES[position], 0, true);
+            }
+            @Override
+            public View getDropDownView(int position, View convertView, ViewGroup parent) {
+                return makeSelectorView(LANG_NAMES[position], 0, false);
+            }
+        };
+        siteSpinner.setAdapter(siteAdapter);
+        langSpinner.setAdapter(langAdapter);
+        int si = 0, li = 0;
+        for (int i = 0; i < ALLOWED_SITES.length; i++) if (ALLOWED_SITES[i].equals(site)) si = i;
+        for (int i = 0; i < LANG_CODES.length; i++) if (LANG_CODES[i].equals(lang)) li = i;
+        siteSpinner.setSelection(si, false);
+        langSpinner.setSelection(li, false);
+        siteSpinner.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
+            @Override public void onItemSelected(AdapterView<?> parent, View view, int pos, long id) {
+                if (selectorInit) return;
+                if (!ALLOWED_SITES[pos].equals(site)) {
+                    site = ALLOWED_SITES[pos];
+                    saveSettings();
+                }
+            }
+            @Override public void onNothingSelected(AdapterView<?> parent) {}
+        });
+        langSpinner.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
+            @Override public void onItemSelected(AdapterView<?> parent, View view, int pos, long id) {
+                if (selectorInit) return;
+                if (!LANG_CODES[pos].equals(lang) || !LANG_TZS[pos].equals(tz)) {
+                    lang = LANG_CODES[pos];
+                    tz = LANG_TZS[pos];
+                    saveSettings();
+                }
+            }
+            @Override public void onNothingSelected(AdapterView<?> parent) {}
+        });
+        main.postDelayed(() -> selectorInit = false, 300);
+    }
+
+    private void saveSettings() {
+        getSharedPreferences("linebet", MODE_PRIVATE).edit()
+                .putString("site", site).putString("lang", lang).putString("tz", tz).apply();
+    }
+
+    private void rotateIdentity() {
+        java.util.Random r = new java.util.Random();
+        String[] d = DEVICE_POOL[r.nextInt(DEVICE_POOL.length)];
+        String[] platforms = {"Linux armv8l", "Linux aarch64"};
+        String[] hws = {"6", "8"};
+        String[] mems = {"4", "6", "8"};
+        idPlatform = platforms[r.nextInt(platforms.length)];
+        idHw = hws[r.nextInt(hws.length)];
+        idMem = mems[r.nextInt(mems.length)];
+        idUa = "Mozilla/5.0 (Linux; Android " + d[1] + "; " + d[0] + " Build/" + d[2] + ") AppleWebKit/537.36 (KHTML, like Gecko) Chrome/138.0.0.0 Mobile Safari/537.36";
+        try {
+            if (web != null) web.getSettings().setUserAgentString(idUa);
+        } catch (Exception ignored) {
+        }
     }
 
     private void setRunning(boolean running) {
         processing = running;
         if (actionButton != null) actionButton.setText(running ? "Stop" : "Register");
+        if (siteSpinner != null) { siteSpinner.setEnabled(!running); siteSpinner.setAlpha(running ? 0.45f : 1f); }
+        if (langSpinner != null) { langSpinner.setEnabled(!running); langSpinner.setAlpha(running ? 0.45f : 1f); }
     }
 
     private String buildUrl() {
@@ -338,16 +497,16 @@ public class MainActivity extends Activity {
 
     private String cleanNumber(String raw) {
         String s = raw == null ? "" : raw.trim();
-        if (!s.startsWith("+")) return null;
-        String digits = s.substring(1).replaceAll("\\D", "");
+        boolean plus = s.startsWith("+");
+        String digits = plus ? s.substring(1).replaceAll("\\D", "") : s.replaceAll("\\D", "");
         if (digits.length() < 8 || digits.length() > 15) return null;
-        return "+" + digits;
+        return plus ? "+" + digits : digits;
     }
 
     private List<String> parseInput(String raw) {
         List<String> nums = new ArrayList<>();
         if (raw == null) return nums;
-        Matcher m = Pattern.compile("\\+\\d{8,15}").matcher(raw);
+        Matcher m = Pattern.compile("(?<![\\d+])\\+?\\d{8,15}(?!\\d)").matcher(raw);
         while (m.find()) {
             String n = cleanNumber(m.group());
             if (n != null) nums.add(n);
@@ -358,7 +517,7 @@ public class MainActivity extends Activity {
     private List<String> parseClipboard(String raw) {
         List<String> nums = new ArrayList<>();
         if (raw == null) return nums;
-        Matcher m = Pattern.compile("\\+\\d{8,15}").matcher(raw);
+        Matcher m = Pattern.compile("(?<![\\d+])\\+?\\d{8,15}(?!\\d)").matcher(raw);
         while (m.find()) {
             String n = cleanNumber(m.group());
             if (n != null) nums.add(n);
@@ -402,7 +561,7 @@ public class MainActivity extends Activity {
             }
         }
         if (nums.isEmpty()) {
-            status.setText("Enter a valid number with country code. Example +213655351531.");
+            status.setText("Enter a valid phone number. Example +213655351531 or 655351531.");
             return;
         }
         queue.clear();
@@ -512,7 +671,9 @@ public class MainActivity extends Activity {
 
     private void clearBrowserData(boolean loadAfter) {
         final int seq = ++clearSeq;
+        rotateIdentity();
         pageGen++;
+        lastHandledPageGen = -1;
         wipeProceed = null;
         wipeSeq = -1;
         main.removeCallbacks(wipeTimeout);
@@ -568,7 +729,7 @@ public class MainActivity extends Activity {
                             web.loadUrl(buildUrl());
                         }
                     } else {
-                        web.loadUrl(buildUrl());
+                        web.loadUrl("about:blank");
                     }
                 } catch (Exception e) {
                     status.setText("Could not clear browser data. " + e.getMessage());
