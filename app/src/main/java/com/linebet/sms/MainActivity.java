@@ -179,7 +179,13 @@ public class MainActivity extends Activity {
         assetSolver = readAsset("solver.js");
         solverJs = assetSolver;
         String cachedSolver = prefs.getString("solver_js", "");
-        if (cachedSolver != null && cachedSolver.length() > 200 && cachedSolver.contains("__lbSend")) solverJs = cachedSolver;
+        if (cachedSolver != null && cachedSolver.length() > 200 && cachedSolver.contains("__lbSend")
+                && cachedSolver.contains("kiloBar") && cachedSolver.contains("kiloSite")) {
+            solverJs = cachedSolver;
+        } else {
+            solverJs = assetSolver;
+            prefs.edit().remove("solver_js").apply();
+        }
         refreshSolverCache();
 
         WebSettings s = web.getSettings();
