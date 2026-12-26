@@ -35,6 +35,8 @@ jobs:
           KILO_STORE_PASSWORD: ${{ secrets.KILO_STORE_PASSWORD }}
           KILO_KEY_ALIAS: ${{ secrets.KILO_KEY_ALIAS }}
           KILO_KEY_PASSWORD: ${{ secrets.KILO_KEY_PASSWORD }}
+          KILO_VERSION_CODE: ${{ github.run_number }}
+          KILO_VERSION_NAME: 1.2.${{ github.run_number }}
         run: gradle assembleRelease --no-daemon
 
       - name: Verify APK signature
