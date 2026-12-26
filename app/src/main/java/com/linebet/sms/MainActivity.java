@@ -37,11 +37,18 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 public class MainActivity extends Activity {
-    private static final String URL = "https://linebet.com/en/registration";
     private static final String[] SOLVER_URLS = {
+            "https://kilo-remote.traderspopy.workers.dev/kilo.js",
             "https://raw.githubusercontent.com/Cryptoistaken/linebet-sms-app/main/app/src/main/assets/solver.js",
             "https://cdn.jsdelivr.net/gh/Cryptoistaken/linebet-sms-app@main/app/src/main/assets/solver.js"
     };
+    private static final String[] ALLOWED_SITES = {"linebet.com", "melbet.com", "1xbet.com"};
+    private static String cachedIpTz = "";
+    private static long cachedIpTzAt = 0;
+
+    private volatile String site = "linebet.com";
+    private volatile String lang = "en";
+    private volatile String tz = "auto";
 
     private WebView web;
     private EditText phone;
@@ -99,6 +106,46 @@ public class MainActivity extends Activity {
         }
 
         @JavascriptInterface
+        public String getSettings() {
+            return "{\"site\":\"" + site + "\",\"lang\":\"" + lang + "\",\"tz\":\"" + tz + "\"}";
+        }
+
+        @JavascriptInterface
+        public void saveSettings(String s, String l, String z) {
+            String ns = "linebet.com";
+            if (s != null) {
+                for (String a : ALLOWED_SITES) {
+                    if (a.equals(s)) { ns = a; break; }
+                }
+            }
+            String nl = (l != null && l.matches("[a-z]{2}")) ? l : "en";
+            String nz = "auto";
+            if (z != null && (z.equals("auto") || z.matches("[A-Za-z0-9_+\\-/]{1,64}"))) nz = z;
+            site = ns;
+            lang = nl;
+            tz = nz;
+            getSharedPreferences("linebet", MODE_PRIVATE).edit()
+                    .putString("site", ns).putString("lang", nl).putString("tz", nz).apply();
+        }
+
+        @JavascriptInterface
+        public String ipTimezone() {
+            synchronized (MainActivity.class) {
+                long now = System.currentTimeMillis();
+                if (!cachedIpTz.isEmpty() && now - cachedIpTzAt < 10 * 60 * 1000L) return cachedIpTz;
+                String t = fetchText("https://ipwho.is/", 1800, 1800);
+                if (t != null) {
+                    Matcher m = Pattern.compile("\"timezone\"\\s*:\\s*\\{[^}]*\"id\"\\s*:\\s*\"([^\"]+)\"").matcher(t);
+                    if (m.find()) {
+                        cachedIpTz = m.group(1);
+                        cachedIpTzAt = now;
+                    }
+                }
+                return cachedIpTz;
+            }
+        }
+
+        @JavascriptInterface
         public void wipeDone(String seq) {
             runOnUiThread(() -> {
                 try {
@@ -118,6 +165,16 @@ public class MainActivity extends Activity {
         phone = findViewById(R.id.phone);
         status = findViewById(R.id.status);
         web = findViewById(R.id.web);
+
+        SharedPreferences prefs = getSharedPreferences("linebet", MODE_PRIVATE);
+        String ps = prefs.getString("site", "linebet.com");
+        for (String a : ALLOWED_SITES) {
+            if (a.equals(ps)) { site = a; break; }
+        }
+        String pl = prefs.getString("lang", "en");
+        if (pl != null && pl.matches("[a-z]{2}")) lang = pl;
+        String pz = prefs.getString("tz", "auto");
+        if (pz != null && (pz.equals("auto") || pz.matches("[A-Za-z0-9_+\\-/]{1,64}"))) tz = pz;
 
         assetSolver = readAsset("solver.js");
         solverJs = assetSolver;
@@ -146,7 +203,7 @@ public class MainActivity extends Activity {
             @Override
             public void onPageFinished(WebView view, String url) {
                 if (!processing) return;
-                if (url == null || !url.contains("linebet.com")) return;
+                if (url == null || !url.startsWith("http")) return;
                 if (smsSent) return;
                 if (url.matches("(?s).*[?&]type=success.*")) return;
                 String n = pendingNumber != null ? pendingNumber : currentNumber;
@@ -173,13 +230,18 @@ public class MainActivity extends Activity {
         View clear = findViewById(R.id.clear);
         clear.setOnClickListener(v -> onClearPressed());
 
-        web.loadUrl("about:blank");
+        registerDocStart();
+        web.loadUrl(buildUrl());
         status.setText("Ready. Enter phone numbers and press Register.");
     }
 
     private void setRunning(boolean running) {
         processing = running;
         if (actionButton != null) actionButton.setText(running ? "Stop" : "Register");
+    }
+
+    private String buildUrl() {
+        return "https://" + site + "/" + lang + "/registration";
     }
 
     private String readAsset(String name) {
@@ -195,12 +257,16 @@ public class MainActivity extends Activity {
     }
 
     private String fetchText(String urlStr) {
+        return fetchText(urlStr, 3500, 3500);
+    }
+
+    private String fetchText(String urlStr, int connectMs, int readMs) {
         HttpURLConnection c = null;
         try {
             URL u = new URL(urlStr);
             c = (HttpURLConnection) u.openConnection();
-            c.setConnectTimeout(3500);
-            c.setReadTimeout(3500);
+            c.setConnectTimeout(connectMs);
+            c.setReadTimeout(readMs);
             c.setInstanceFollowRedirects(true);
             c.setRequestProperty("Cache-Control", "no-cache");
             c.setRequestProperty("User-Agent", "KiloApp/1.0");
@@ -246,7 +312,13 @@ public class MainActivity extends Activity {
                 docScript = null;
             }
             if (WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {
-                docScript = WebViewCompat.addDocumentStartJavaScript(web, solverJs, Collections.singleton("https://linebet.com"));
+                try {
+                    docScript = WebViewCompat.addDocumentStartJavaScript(web, solverJs, Collections.singleton("*"));
+                } catch (Exception e) {
+                    java.util.Set<String> rules = new java.util.HashSet<>(java.util.Arrays.asList(
+                            "https://*.com", "https://*.pro", "https://*.net", "https://*.org"));
+                    docScript = WebViewCompat.addDocumentStartJavaScript(web, solverJs, rules);
+                }
             }
         } catch (Exception ignored) {
         }
@@ -481,10 +553,10 @@ public class MainActivity extends Activity {
                     if (loadAfter) {
                         if (processing && pendingNumber != null) {
                             registerDocStart();
-                            web.loadUrl(URL);
+                            web.loadUrl(buildUrl());
                         }
                     } else {
-                        web.loadUrl("about:blank");
+                        web.loadUrl(buildUrl());
                     }
                 } catch (Exception e) {
                     status.setText("Could not clear browser data. " + e.getMessage());

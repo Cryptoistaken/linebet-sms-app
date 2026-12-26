@@ -1,3 +1,203 @@
+
+(() => {
+  if (window.top !== window.self) return;
+  if (window.__kiloUiInstalled) return;
+  window.__kiloUiInstalled = true;
+
+  const SITES = ["linebet.com", "melbet.com", "1xbet.com"];
+  const SITE_LOGOS = {"linebet.com": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAMAAACdt4HsAAAAkFBMVEUCcTYBcTb///8AbS9Lmm8AbzP5/PoAcTH3+fgAayoAaCQofkstgE662Mi31sU+lWjt9fHN3tQde0U2kmObxK4SeEDO49g7jV98s5WHs5i30MG91sh6pYjl8Opmm3kwiVleo30AZBkTg02szbpAh1uRvKOIu59UkmtvpYVrrIlSnHVcmXSdvqna5t5Mk2mqxbNU+PrzAAACiElEQVRYhe1Wi5KiMBAkxgBBVMDwUpGXIIvi/f/f3UDARYnKatXt1dZ2UVJgptM9zAxISEJwND8vnaW38baCH2Dh+xX8WvjXFiQyWD9qD0IwplTTYqoosYavg57sTLQ4jpVkFXksdQxVVSu20ogwiY1CAOoTkGTuyJMbpDZfdGMB7tmWru9RXyFe3UbXONlkaEGyjxlL5071KQsOMUFwxEMLZLZo/pSV5wQTnwwtdASqIt2zYFyywXoebhWoQgUV87fFbsfUNo0W+aKCzEIYakFZvKogR82T0zx5kIMnBEtO4KG6RLCy4U/hgEcnsSNQkD3T94wLyPprxilI/bpIAv4wmEUEpfyYoA8npJKgGx9b6MMwCyQo5fEKgGInrMT5SAW1C11QB/qFoK9g2kYw76Ncum7eMkA3DZP4iMDTKIVSxDHj17nAgi600BG0U4J+8GsmSuJDBXy+YcoXTTIkDSw8zIEHM5Ui283ajvYE3dizAHvxOYw7Alb4pz/rTTcf5cPnaB4o0ADUDpdRkaUH2hIYgdGfrYvZfQVynm6qAGBAyFab3iuku3VwBTGBnCHRPBhNEBQaETWTmKDs72wYQVBlCb16tz1RUDZhVWWa5vrkRctEo/VoElrY3DiF7XbUXWd+EZ1DS6kfTgNkhWdXElhweIaDypmn6enkb3eHGSFtFLybNZS4xyKDcjCrXGDB8ljmbyHqvNctG1HePRgi4eVcemwNLqquHOpeuFEAL0cbkSaGNHUInwNKsozy1GyLog9BM6FmcDeRMYideukmkAGCOrhWcCGAW7blwodEO3zrPN6D0AKywzIClOX0OUI0aCZUt/toCOrg1bP0Nn6Agl8L/4OFb1fwF/TfNLfZp+wZAAAAAElFTkSuQmCC", "melbet.com": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAMAAACdt4HsAAAAP1BMVEVHcEz/wgT/wQH/wQD/wQL/wQH/wQD/yjr/yzv/yCr/wQD//fb/++7/wQD/////0lT/8sn/+eT/4Ir/yi//6rAbNYjaAAAADXRSTlMAieUiyVutCTkV9LlvgYaHugAAAghJREFUWIWlV9sChBAQjUK1WyT//63rlo1MofPKGXM5g+m6PPqRoAEvFnhAZJyAjVlMhOJ5iTBjSkptjDQhH8BofEO3ftAnEz2C2Q6ov+MT/MTXgRCY/3i8dwJyfyjjL8uQDWMq5uctTAXh/4EvmphoDX9Xn9RChf+aL9b105R/B7mtGt+o/hV0LlaHkyj74gRyd7rFKQ3ZALhSkids8aevggdBjdnD/L5tExrqTHV03VqHGvIVTBgRNrmbLd6FMd+/u4JMCOm3eBfAEu5x0O5scU4MKtAwl1LpJJhUmKzu0dqHVWogsb1ZLVQ1QcI3gq7p4gjSiolBNSjjGz23pYAf1fnW9aHHrkJZvw055CeFSQrdJGoTadXt2VpbJ1XxZejyMtoP3SkpOd8tOJexupW2jzsgyptOOjrCSRowcFQJxHY0FGRAmxAwW/0bCjaQ3kCBHfXjDCQx5EInTneip2Yqg0seBFcCU4vr2tDejA60SconoBf3iQWpeFRywH3HWi8Ui4FVvqspEPguFcJcqm9iMBG8igFVPu4pcN/wPbk60O4CDp+9RjX+/7ysqaNcCdqDwNFvtSGI5NNeXYn0y84qLSDWpahKJL3Q66LIjxzlUWT897Uoqubd0FQy9eTnnWInZgK5f2BCNybw/dQYTACBlNEN2Bgm9+C6Hr6fnE9sEORH+Pl2/P8ByiemIVEMJLgAAAAASUVORK5CYII=", "1xbet.com": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAMAAACdt4HsAAAALVBMVEVHcEwnaqUnaqUnaqUnaqUnaqUnaqX///8RY6LY4+2uxdtFfbGGqMns8vdkkbzqoW98AAAABnRSTlMA8F3WqyYJDynuAAACBUlEQVRYhcVX25aDIAysophw8f8/d0EKSRB7qtk9m6cWmGFyEcjrxWxd53lZFmOmZFZYHjEmTc7z+rqweTEd6sLMMo/g34GroJ5iNXfgh4z1+fZnEU/wnGF9hE8M1Yvb/lczbwee4q0tTjx0INukFFAkLBqCRRPCbKmcnuawWMqkKgQ5CGoCVQxzFH+dAM42miKCLosQ8LAdmwX/Xh5ozNX1piOAsBWzbiNzYioZeiIQZQAVhmAjY0A2dRA2FyZBQIsc8A236CWeTBJgWxPAAv1DgQ9wRUCImH30zOMrfCJoPz3hcwjIIQeCWuCtbQSeB82VVbH8ZtS4d/hGADvDb7ttiQuwEzXaHs8UcIKaZpR416N7Aox1oyorQPiMFwRYU++o/Hk1hJN+SYAtWW2lwDdhFwQpQLGmqg7yD0IoGxBYDzWTCGM8Yx4RkN6yEU9/c+IsgRG0DUuxDPB16ooAmVAQlfkhjozAs0W8fATTKY5EwEPACxulLycF7XMGCgFPv+s+k64c+XlQNxLlc0gW6dxhTNC8xsHpI87HK4IWAsLHN15WdHek1WO97cvCT2pZUmQ90r0AeDJ+evnd1eHIJRi62q6vtH6aD//B5Xqb4P9fKOpH1v1OgVvuGtQPTfVTV/3Y1j/31Q2HvuVRN136tk/feOpb34Piy+Z7GjffhyPftf9C/A8PbF+j27oAqQAAAABJRU5ErkJggg=="};
+  const SITE_NAMES = { "linebet.com": "LineBet", "melbet.com": "Melbet", "1xbet.com": "1xBet" };
+
+  const LANGS = [
+    ["en", "English"], ["fr", "Français"], ["ar", "العربية"], ["ru", "Русский"],
+    ["es", "Español"], ["de", "Deutsch"], ["pt", "Português"], ["it", "Italiano"],
+    ["tr", "Türkçe"], ["hi", "हिन्दी"], ["bn", "বাংলা"], ["pl", "Polski"],
+    ["ro", "Română"], ["cs", "Čeština"], ["sv", "Svenska"], ["nl", "Nederlands"],
+    ["el", "Ελληνικά"], ["hu", "Magyar"], ["uk", "Українська"], ["fa", "فارسی"],
+    ["id", "Bahasa Indonesia"], ["th", "ไทย"], ["vi", "Tiếng Việt"], ["uz", "O‘zbekcha"],
+    ["kk", "Қазақша"], ["az", "Azərbaycanca"]
+  ];
+  const TZS = [
+    ["auto", "Auto"], ["Africa/Algiers", "Africa/Algiers"], ["Europe/Paris", "Europe/Paris"],
+    ["Europe/London", "Europe/London"], ["Europe/Berlin", "Europe/Berlin"],
+    ["Europe/Madrid", "Europe/Madrid"], ["Europe/Rome", "Europe/Rome"],
+    ["Europe/Moscow", "Europe/Moscow"], ["Europe/Istanbul", "Europe/Istanbul"],
+    ["Africa/Lagos", "Africa/Lagos"], ["Africa/Nairobi", "Africa/Nairobi"],
+    ["Africa/Cairo", "Africa/Cairo"], ["Asia/Dubai", "Asia/Dubai"],
+    ["Asia/Karachi", "Asia/Karachi"], ["Asia/Kolkata", "Asia/Kolkata"],
+    ["Asia/Dhaka", "Asia/Dhaka"], ["Asia/Bangkok", "Asia/Bangkok"],
+    ["Asia/Jakarta", "Asia/Jakarta"], ["Asia/Shanghai", "Asia/Shanghai"],
+    ["Asia/Tokyo", "Asia/Tokyo"], ["America/New_York", "America/New_York"],
+    ["America/Chicago", "America/Chicago"], ["America/Los_Angeles", "America/Los_Angeles"],
+    ["America/Sao_Paulo", "America/Sao_Paulo"], ["Australia/Sydney", "Australia/Sydney"]
+  ];
+  const LANG_TZ = {
+    en: "Europe/London", fr: "Europe/Paris", ar: "Africa/Algiers", ru: "Europe/Moscow",
+    es: "Europe/Madrid", de: "Europe/Berlin", pt: "Europe/Lisbon", it: "Europe/Rome",
+    tr: "Europe/Istanbul", hi: "Asia/Kolkata", bn: "Asia/Dhaka", pl: "Europe/Warsaw",
+    ro: "Europe/Bucharest", cs: "Europe/Prague", sv: "Europe/Stockholm", nl: "Europe/Amsterdam",
+    el: "Europe/Athens", hu: "Europe/Budapest", uk: "Europe/Kyiv", fa: "Asia/Tehran",
+    id: "Asia/Jakarta", th: "Asia/Bangkok", vi: "Asia/Ho_Chi_Minh", uz: "Asia/Tashkent",
+    kk: "Asia/Almaty", az: "Asia/Baku"
+  };
+  let S = { site: "linebet.com", lang: "en", tz: "auto" };
+  try {
+    if (window.Android && Android.getSettings) {
+      const raw = Android.getSettings();
+      if (raw) Object.assign(S, JSON.parse(raw));
+    }
+  } catch {}
+  if (!SITES.includes(S.site)) S.site = "linebet.com";
+  if (!LANGS.some((x) => x[0] === S.lang)) S.lang = "en";
+  if (!TZS.some((x) => x[0] === S.tz)) S.tz = "auto";
+
+  function autoTimezone(lang) {
+    let ip = "";
+    try { if (window.Android && Android.ipTimezone) ip = String(Android.ipTimezone() || "").trim(); } catch {}
+    if (/^[A-Za-z0-9_+\-/]+$/.test(ip) && ip.includes("/")) return ip;
+    return LANG_TZ[lang] || "Africa/Algiers";
+  }
+  let activeTz = S.tz === "auto" ? autoTimezone(S.lang) : S.tz;
+
+  const OrigDTF = Intl.DateTimeFormat;
+  function tzOffsetMinutes(date, tz) {
+    try {
+      const dtf = new OrigDTF("en-US", { timeZone: tz, hour12: false, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit" });
+      const map = {};
+      for (const p of dtf.formatToParts(date)) map[p.type] = p.value;
+      let h = parseInt(map.hour, 10);
+      if (h === 24) h = 0;
+      const asUTC = Date.UTC(parseInt(map.year, 10), parseInt(map.month, 10) - 1, parseInt(map.day, 10), h, parseInt(map.minute, 10), parseInt(map.second, 10));
+      return Math.round((asUTC - date.getTime()) / 60000);
+    } catch { return -date.getTimezoneOffset(); }
+  }
+  try {
+    const origGetOffset = Date.prototype.getTimezoneOffset;
+    Date.prototype.getTimezoneOffset = function () {
+      try { return -tzOffsetMinutes(this, activeTz); } catch { return origGetOffset.call(this); }
+    };
+    const WrappedDTF = function (locales, options) {
+      const opts = Object.assign({}, options || {});
+      if (!opts.timeZone) opts.timeZone = activeTz;
+      return new OrigDTF(locales, opts);
+    };
+    WrappedDTF.prototype = OrigDTF.prototype;
+    if (OrigDTF.supportedValuesOf) WrappedDTF.supportedValuesOf = OrigDTF.supportedValuesOf.bind(OrigDTF);
+    Object.setPrototypeOf(WrappedDTF, OrigDTF);
+    Intl.DateTimeFormat = WrappedDTF;
+  } catch {}
+
+  function saveSettings() {
+    try { if (window.Android && Android.saveSettings) Android.saveSettings(S.site, S.lang, S.tz); } catch {}
+  }
+  function goRegistration() {
+    try { location.href = "https://" + S.site + "/" + S.lang + "/registration"; } catch {}
+  }
+  function injectTopBar() {
+    if (document.getElementById("kiloBar")) return true;
+    if (!document.body) return false;
+    const bar = document.createElement("div");
+    bar.id = "kiloBar";
+    bar.style.cssText = "position:sticky;top:0;z-index:2147483646;display:flex;gap:4px;align-items:center;width:100%;box-sizing:border-box;padding:4px 6px;background:#ffffff;border-bottom:1px solid #d9d9d9;font-family:Roboto,Arial,sans-serif;";
+    const mk = (id, items, val, title) => {
+      const s = document.createElement("select");
+      s.id = id;
+      s.title = title;
+      s.style.cssText = "flex:1 1 0;min-width:0;height:30px;padding:0 4px;border:1px solid #bbbbbb;border-radius:6px;background:#ffffff;color:#000000;font-family:Roboto,Arial,sans-serif;font-size:12px;outline:none;";
+      for (const [v, label] of items) {
+        const o = document.createElement("option");
+        o.value = v;
+        o.textContent = label;
+        s.appendChild(o);
+      }
+      s.value = val;
+      return s;
+    };
+    const siteWrap = document.createElement("div");
+    siteWrap.style.cssText = "position:relative;flex:1.15 1 0;min-width:0;";
+    const siteBtn = document.createElement("button");
+    siteBtn.type = "button";
+    siteBtn.id = "kiloSite";
+    siteBtn.title = "Site";
+    siteBtn.style.cssText = "display:flex;align-items:center;gap:5px;width:100%;height:30px;padding:0 6px;border:1px solid #bbbbbb;border-radius:6px;background:#ffffff;color:#000000;font-family:Roboto,Arial,sans-serif;font-size:12px;cursor:pointer;box-sizing:border-box;";
+    const siteLogo = document.createElement("img");
+    siteLogo.alt = "";
+    siteLogo.src = SITE_LOGOS[S.site];
+    siteLogo.style.cssText = "width:16px;height:16px;object-fit:contain;flex:0 0 auto;border-radius:3px;display:block;";
+    const siteName = document.createElement("span");
+    siteName.textContent = SITE_NAMES[S.site] || S.site;
+    siteName.style.cssText = "overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1 1 auto;text-align:left;";
+    const siteCaret = document.createElement("span");
+    siteCaret.textContent = "▾";
+    siteCaret.style.cssText = "flex:0 0 auto;font-size:10px;color:#666666;";
+    siteBtn.appendChild(siteLogo);
+    siteBtn.appendChild(siteName);
+    siteBtn.appendChild(siteCaret);
+    const siteMenu = document.createElement("div");
+    siteMenu.id = "kiloSiteMenu";
+    siteMenu.style.cssText = "display:none;position:absolute;left:0;top:34px;min-width:150px;background:#ffffff;border:1px solid #cccccc;border-radius:8px;box-shadow:0 4px 14px rgba(0,0,0,0.18);z-index:2147483647;overflow:hidden;";
+    for (const site of SITES) {
+      const item = document.createElement("button");
+      item.type = "button";
+      item.dataset.site = site;
+      item.style.cssText = "display:flex;align-items:center;gap:8px;width:100%;padding:8px 10px;border:0;background:#ffffff;color:#000000;font-family:Roboto,Arial,sans-serif;font-size:13px;text-align:left;cursor:pointer;";
+      const im = document.createElement("img");
+      im.alt = "";
+      im.src = SITE_LOGOS[site];
+      im.style.cssText = "width:20px;height:20px;object-fit:contain;flex:0 0 auto;border-radius:4px;display:block;";
+      const tx = document.createElement("span");
+      tx.textContent = SITE_NAMES[site] || site;
+      item.appendChild(im);
+      item.appendChild(tx);
+      item.addEventListener("click", (ev) => {
+        ev.stopPropagation();
+        const old = S.site + "|" + S.lang;
+        S.site = site;
+        siteLogo.src = SITE_LOGOS[S.site];
+        siteName.textContent = SITE_NAMES[S.site] || S.site;
+        siteMenu.style.display = "none";
+        saveSettings();
+        if (old !== S.site + "|" + S.lang) goRegistration();
+      });
+      siteMenu.appendChild(item);
+    }
+    siteWrap.appendChild(siteBtn);
+    siteWrap.appendChild(siteMenu);
+    siteBtn.addEventListener("click", (ev) => {
+      ev.stopPropagation();
+      siteMenu.style.display = siteMenu.style.display === "none" ? "block" : "none";
+    });
+    document.addEventListener("click", () => { siteMenu.style.display = "none"; });
+    const langSel = mk("kiloLang", LANGS, S.lang, "Language");
+    const tzSel = mk("kiloTz", TZS, S.tz, "Time zone");
+    const autoOpt = tzSel.querySelector('option[value="auto"]');
+    if (autoOpt) autoOpt.textContent = "Auto (" + activeTz + ")";
+    bar.appendChild(siteWrap);
+    bar.appendChild(langSel);
+    bar.appendChild(tzSel);
+    langSel.addEventListener("change", () => {
+      S.lang = langSel.value;
+      if (S.tz === "auto") {
+        activeTz = autoTimezone(S.lang);
+        if (autoOpt) autoOpt.textContent = "Auto (" + activeTz + ")";
+      }
+      saveSettings();
+      goRegistration();
+    });
+    tzSel.addEventListener("change", () => {
+      S.tz = tzSel.value;
+      activeTz = S.tz === "auto" ? autoTimezone(S.lang) : S.tz;
+      if (autoOpt) autoOpt.textContent = "Auto (" + activeTz + ")";
+      saveSettings();
+    });
+    document.body.insertBefore(bar, document.body.firstChild);
+    return true;
+  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", () => injectTopBar(), { once: true });
+  else injectTopBar();
+  setTimeout(injectTopBar, 600);
+})();
+
 (() => {
   if (window.top !== window.self) return;
   if (window.__lbInstalled) return;
