@@ -96,103 +96,136 @@
   function injectTopBar() {
     if (document.getElementById("kiloBar")) return true;
     if (!document.body) return false;
+    const DROPDOWNS = [];
+    const closeAll = () => { for (const d of DROPDOWNS) d.menu.style.display = "none"; };
+    const tzLabel = (v) => v === "auto" ? "Auto (" + activeTz + ")" : v;
+    const makeDropdown = (opts) => {
+      const wrap = document.createElement("div");
+      wrap.style.cssText = "position:relative;flex:" + (opts.flex || "1 1 0") + ";min-width:0;";
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.id = opts.id;
+      btn.title = opts.title;
+      btn.style.cssText = "display:flex;align-items:center;gap:5px;width:100%;height:30px;padding:0 6px;border:1px solid #bbbbbb;border-radius:6px;background:#ffffff;color:#000000;font-family:Roboto,Arial,sans-serif;font-size:12px;cursor:pointer;box-sizing:border-box;";
+      let logoEl = null;
+      if (opts.logo) {
+        logoEl = document.createElement("img");
+        logoEl.alt = "";
+        logoEl.src = opts.logo;
+        logoEl.style.cssText = "width:16px;height:16px;object-fit:contain;flex:0 0 auto;border-radius:3px;display:block;";
+        btn.appendChild(logoEl);
+      }
+      const labelEl = document.createElement("span");
+      labelEl.textContent = opts.label;
+      labelEl.style.cssText = "overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1 1 auto;text-align:left;";
+      btn.appendChild(labelEl);
+      const caret = document.createElement("span");
+      caret.textContent = "▾";
+      caret.style.cssText = "flex:0 0 auto;font-size:10px;color:#666666;";
+      btn.appendChild(caret);
+      const menu = document.createElement("div");
+      menu.id = opts.id + "Menu";
+      menu.style.cssText = "display:none;position:absolute;" + (opts.alignRight ? "right:0;" : "left:0;") + "top:34px;min-width:" + (opts.menuWidth || 150) + "px;width:max-content;max-width:92vw;background:#ffffff;border:1px solid #cccccc;border-radius:8px;box-shadow:0 4px 14px rgba(0,0,0,0.18);z-index:2147483647;overflow:hidden;";
+      const api = { wrap, btn, menu, labelEl, logoEl };
+      for (const it of opts.items) {
+        const item = document.createElement("button");
+        item.type = "button";
+        item.dataset.value = it.value;
+        if (opts.dataAttr) item.dataset[opts.dataAttr] = it.value;
+        item.style.cssText = "display:flex;align-items:center;gap:8px;width:100%;padding:8px 10px;border:0;background:#ffffff;color:#000000;font-family:Roboto,Arial,sans-serif;font-size:13px;text-align:left;cursor:pointer;white-space:nowrap;";
+        if (it.logo) {
+          const im = document.createElement("img");
+          im.alt = "";
+          im.src = it.logo;
+          im.style.cssText = "width:20px;height:20px;object-fit:contain;flex:0 0 auto;border-radius:4px;display:block;";
+          item.appendChild(im);
+        }
+        const tx = document.createElement("span");
+        tx.textContent = it.label;
+        item.appendChild(tx);
+        const paint = () => {
+          for (const b of menu.querySelectorAll("button")) b.style.background = b === item ? "#f1f1f1" : "#ffffff";
+        };
+        item.addEventListener("click", (ev) => {
+          ev.stopPropagation();
+          labelEl.textContent = it.value === "auto" && opts.id === "kiloTz" ? tzLabel("auto") : it.label;
+          if (logoEl && opts.onLogo) logoEl.src = opts.onLogo(it.value);
+          closeAll();
+          paint();
+          opts.onSelect(it.value);
+        });
+        menu.appendChild(item);
+      }
+      btn.addEventListener("click", (ev) => {
+        ev.stopPropagation();
+        const open = menu.style.display === "block";
+        closeAll();
+        menu.style.display = open ? "none" : "block";
+      });
+      wrap.appendChild(btn);
+      wrap.appendChild(menu);
+      DROPDOWNS.push(api);
+      return api;
+    };
+
     const bar = document.createElement("div");
     bar.id = "kiloBar";
-    bar.style.cssText = "position:sticky;top:0;z-index:2147483646;display:flex;gap:4px;align-items:center;width:100%;box-sizing:border-box;padding:4px 6px;background:#ffffff;border-bottom:1px solid #d9d9d9;font-family:Roboto,Arial,sans-serif;";
-    const mk = (id, items, val, title) => {
-      const s = document.createElement("select");
-      s.id = id;
-      s.title = title;
-      s.style.cssText = "flex:1 1 0;min-width:0;height:30px;padding:0 4px;border:1px solid #bbbbbb;border-radius:6px;background:#ffffff;color:#000000;font-family:Roboto,Arial,sans-serif;font-size:12px;outline:none;";
-      for (const [v, label] of items) {
-        const o = document.createElement("option");
-        o.value = v;
-        o.textContent = label;
-        s.appendChild(o);
-      }
-      s.value = val;
-      return s;
-    };
-    const siteWrap = document.createElement("div");
-    siteWrap.style.cssText = "position:relative;flex:1.15 1 0;min-width:0;";
-    const siteBtn = document.createElement("button");
-    siteBtn.type = "button";
-    siteBtn.id = "kiloSite";
-    siteBtn.title = "Site";
-    siteBtn.style.cssText = "display:flex;align-items:center;gap:5px;width:100%;height:30px;padding:0 6px;border:1px solid #bbbbbb;border-radius:6px;background:#ffffff;color:#000000;font-family:Roboto,Arial,sans-serif;font-size:12px;cursor:pointer;box-sizing:border-box;";
-    const siteLogo = document.createElement("img");
-    siteLogo.alt = "";
-    siteLogo.src = SITE_LOGOS[S.site];
-    siteLogo.style.cssText = "width:16px;height:16px;object-fit:contain;flex:0 0 auto;border-radius:3px;display:block;";
-    const siteName = document.createElement("span");
-    siteName.textContent = SITE_NAMES[S.site] || S.site;
-    siteName.style.cssText = "overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1 1 auto;text-align:left;";
-    const siteCaret = document.createElement("span");
-    siteCaret.textContent = "▾";
-    siteCaret.style.cssText = "flex:0 0 auto;font-size:10px;color:#666666;";
-    siteBtn.appendChild(siteLogo);
-    siteBtn.appendChild(siteName);
-    siteBtn.appendChild(siteCaret);
-    const siteMenu = document.createElement("div");
-    siteMenu.id = "kiloSiteMenu";
-    siteMenu.style.cssText = "display:none;position:absolute;left:0;top:34px;min-width:150px;background:#ffffff;border:1px solid #cccccc;border-radius:8px;box-shadow:0 4px 14px rgba(0,0,0,0.18);z-index:2147483647;overflow:hidden;";
-    for (const site of SITES) {
-      const item = document.createElement("button");
-      item.type = "button";
-      item.dataset.site = site;
-      item.style.cssText = "display:flex;align-items:center;gap:8px;width:100%;padding:8px 10px;border:0;background:#ffffff;color:#000000;font-family:Roboto,Arial,sans-serif;font-size:13px;text-align:left;cursor:pointer;";
-      const im = document.createElement("img");
-      im.alt = "";
-      im.src = SITE_LOGOS[site];
-      im.style.cssText = "width:20px;height:20px;object-fit:contain;flex:0 0 auto;border-radius:4px;display:block;";
-      const tx = document.createElement("span");
-      tx.textContent = SITE_NAMES[site] || site;
-      item.appendChild(im);
-      item.appendChild(tx);
-      item.addEventListener("click", (ev) => {
-        ev.stopPropagation();
+    bar.style.cssText = "position:fixed;top:0;left:0;right:0;height:39px;z-index:2147483646;display:flex;gap:4px;align-items:center;width:100%;box-sizing:border-box;padding:4px 6px;background:#ffffff;border-bottom:1px solid #d9d9d9;font-family:Roboto,Arial,sans-serif;";
+
+    const siteDd = makeDropdown({
+      id: "kiloSite", title: "Site", flex: "1.1 1 0", menuWidth: "150px", dataAttr: "site",
+      logo: SITE_LOGOS[S.site], label: SITE_NAMES[S.site] || S.site,
+      items: SITES.map((site) => ({ value: site, label: SITE_NAMES[site] || site, logo: SITE_LOGOS[site] })),
+      onLogo: (site) => SITE_LOGOS[site],
+      onSelect: (site) => {
         const old = S.site + "|" + S.lang;
         S.site = site;
-        siteLogo.src = SITE_LOGOS[S.site];
-        siteName.textContent = SITE_NAMES[S.site] || S.site;
-        siteMenu.style.display = "none";
         saveSettings();
         if (old !== S.site + "|" + S.lang) goRegistration();
-      });
-      siteMenu.appendChild(item);
-    }
-    siteWrap.appendChild(siteBtn);
-    siteWrap.appendChild(siteMenu);
-    siteBtn.addEventListener("click", (ev) => {
-      ev.stopPropagation();
-      siteMenu.style.display = siteMenu.style.display === "none" ? "block" : "none";
-    });
-    document.addEventListener("click", () => { siteMenu.style.display = "none"; });
-    const langSel = mk("kiloLang", LANGS, S.lang, "Language");
-    const tzSel = mk("kiloTz", TZS, S.tz, "Time zone");
-    const autoOpt = tzSel.querySelector('option[value="auto"]');
-    if (autoOpt) autoOpt.textContent = "Auto (" + activeTz + ")";
-    bar.appendChild(siteWrap);
-    bar.appendChild(langSel);
-    bar.appendChild(tzSel);
-    langSel.addEventListener("change", () => {
-      S.lang = langSel.value;
-      if (S.tz === "auto") {
-        activeTz = autoTimezone(S.lang);
-        if (autoOpt) autoOpt.textContent = "Auto (" + activeTz + ")";
       }
-      saveSettings();
-      goRegistration();
     });
-    tzSel.addEventListener("change", () => {
-      S.tz = tzSel.value;
-      activeTz = S.tz === "auto" ? autoTimezone(S.lang) : S.tz;
-      if (autoOpt) autoOpt.textContent = "Auto (" + activeTz + ")";
-      saveSettings();
+    const langDd = makeDropdown({
+      id: "kiloLang", title: "Language", flex: "1 1 0", menuWidth: "170px",
+      label: (LANGS.find((x) => x[0] === S.lang) || ["en", "English"])[1],
+      items: LANGS.map(([code, name]) => ({ value: code, label: name })),
+      onSelect: (code) => {
+        if (code === S.lang) return;
+        S.lang = code;
+        if (S.tz === "auto") {
+          activeTz = autoTimezone(S.lang);
+          if (tzDd) tzDd.labelEl.textContent = tzLabel("auto");
+        }
+        saveSettings();
+        goRegistration();
+      }
     });
+    const tzDd = makeDropdown({
+      id: "kiloTz", title: "Time zone", flex: "1.15 1 0", menuWidth: "190px", alignRight: true,
+      label: tzLabel(S.tz),
+      items: TZS.map(([value, label]) => ({ value, label: value === "auto" ? tzLabel("auto") : label })),
+      onSelect: (value) => {
+        S.tz = value;
+        activeTz = S.tz === "auto" ? autoTimezone(S.lang) : S.tz;
+        tzDd.labelEl.textContent = tzLabel(S.tz);
+        saveSettings();
+      }
+    });
+    document.addEventListener("click", closeAll);
+
+    bar.appendChild(siteDd.wrap);
+    bar.appendChild(langDd.wrap);
+    bar.appendChild(tzDd.wrap);
+
+    if (!document.getElementById("kiloBarSpacer")) {
+      const spacer = document.createElement("div");
+      spacer.id = "kiloBarSpacer";
+      spacer.style.cssText = "height:39px;width:100%;flex:0 0 auto;pointer-events:none;";
+      document.body.insertBefore(spacer, document.body.firstChild);
+    }
     document.body.insertBefore(bar, document.body.firstChild);
     return true;
   }
+
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", () => injectTopBar(), { once: true });
   else injectTopBar();
   setTimeout(injectTopBar, 600);

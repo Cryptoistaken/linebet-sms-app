@@ -178,6 +178,8 @@ public class MainActivity extends Activity {
 
         assetSolver = readAsset("solver.js");
         solverJs = assetSolver;
+        String cachedSolver = prefs.getString("solver_js", "");
+        if (cachedSolver != null && cachedSolver.length() > 200 && cachedSolver.contains("__lbSend")) solverJs = cachedSolver;
         refreshSolverCache();
 
         WebSettings s = web.getSettings();
