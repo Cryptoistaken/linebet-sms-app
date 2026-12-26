@@ -240,7 +240,8 @@ public class MainActivity extends Activity {
 
         registerDocStart();
         web.loadUrl(buildUrl());
-        status.setText("Ready. Enter phone numbers and press Register.");
+        status.setText("Ready. Enter numbers with +code and press Register.");
+    }
     }
 
     private void setRunning(boolean running) {
@@ -333,19 +334,19 @@ public class MainActivity extends Activity {
     }
 
     private String cleanNumber(String raw) {
-        String digits = raw == null ? "" : raw.replaceAll("\\D", "");
-        if (digits.startsWith("213")) digits = digits.substring(3);
-        if (digits.startsWith("0")) digits = digits.substring(1);
-        if (digits.length() < 8 || digits.length() > 10) return null;
-        return digits;
+        String s = raw == null ? "" : raw.trim();
+        if (!s.startsWith("+")) return null;
+        String digits = s.substring(1).replaceAll("\\D", "");
+        if (digits.length() < 8 || digits.length() > 15) return null;
+        return "+" + digits;
     }
 
     private List<String> parseInput(String raw) {
         List<String> nums = new ArrayList<>();
-        String[] parts = raw == null ? new String[0] : raw.trim().split("[\\s,;]+");
-        for (String p : parts) {
-            if (p.isEmpty()) continue;
-            String n = cleanNumber(p);
+        if (raw == null) return nums;
+        Matcher m = Pattern.compile("\\+\\d{8,15}").matcher(raw);
+        while (m.find()) {
+            String n = cleanNumber(m.group());
             if (n != null) nums.add(n);
         }
         return nums;
@@ -354,7 +355,7 @@ public class MainActivity extends Activity {
     private List<String> parseClipboard(String raw) {
         List<String> nums = new ArrayList<>();
         if (raw == null) return nums;
-        Matcher m = Pattern.compile("(?<!\\d)\\d{8,12}(?!\\d)").matcher(raw);
+        Matcher m = Pattern.compile("\\+\\d{8,15}").matcher(raw);
         while (m.find()) {
             String n = cleanNumber(m.group());
             if (n != null) nums.add(n);
@@ -398,7 +399,7 @@ public class MainActivity extends Activity {
             }
         }
         if (nums.isEmpty()) {
-            status.setText("Enter at least one valid phone number.");
+            status.setText("Enter a valid number with country code. Example +213655351531.");
             return;
         }
         queue.clear();

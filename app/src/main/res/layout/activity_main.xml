@@ -17,7 +17,8 @@
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
-            android:hint="Phone numbers"
+            android:hint="Numbers (+213...)"
+            android:textSize="16sp"
             android:inputType="textMultiLine|textNoSuggestions"
             android:maxLines="3"
             android:singleLine="false"
@@ -26,8 +27,11 @@
 
         <Button
             android:id="@+id/register"
-            android:layout_width="wrap_content"
+            android:layout_width="118dp"
             android:layout_height="wrap_content"
+            android:minWidth="0dp"
+            android:textSize="13sp"
+            android:maxLines="1"
             android:text="Register" />
 
         <ImageButton
@@ -45,11 +49,15 @@
     <TextView
         android:id="@+id/status"
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
+        android:layout_height="40dp"
         android:paddingLeft="10dp"
         android:paddingRight="10dp"
-        android:paddingBottom="4dp"
-        android:text="Ready. Enter phone numbers and press Register."
+        android:paddingTop="2dp"
+        android:paddingBottom="2dp"
+        android:gravity="center_vertical"
+        android:maxLines="2"
+        android:ellipsize="end"
+        android:text="Ready. Enter numbers with +code and press Register."
         android:textColor="#222222"
         android:textSize="13sp" />
 
